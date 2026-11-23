@@ -33,7 +33,22 @@ const EsquemaContrasena = new mongoose.Schema({
     trim: true
   }
 }, { 
-  timestamps: true 
+  timestamps: true,
+  toJSON: { virtuals: true },
+  toObject: { virtuals: true },
+  collection: 'contrasenas' // Coincide exactamente con la colección en MongoDB Compass
 });
 
-module.exports = mongoose.model('Contrasena', EsquemaContrasena);
+// Índices para optimizar búsquedas por usuario y servicio
+EsquemaContrasena.index({ usuarioId: 1, servicio: 1 });
+
+// Compatibilidad con registros antiguos que utilizaban fechaCreacion / fechaActualizacion
+EsquemaContrasena.virtual('fechaCreacion').get(function() {
+  return this.createdAt;
+});
+EsquemaContrasena.virtual('fechaActualizacion').get(function() {
+  return this.updatedAt;
+});
+
+// Se vincula explícitamente a la colección 'contrasenas'
+module.exports = mongoose.model('Contrasena', EsquemaContrasena, 'contrasenas');

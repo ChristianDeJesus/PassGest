@@ -4,39 +4,28 @@ const fs = require('fs-extra');
 const path = require('path');
 
 const CARPETA_RESPALDOS = path.resolve(__dirname, '../respaldos');
-const INTERVALO_MS = parseInt(process.env.BACKUP_INTERVAL) || 86400000;
-const RUTA_MONGODUMP = '"C:\\Program Files\\MongoDB\\mongodb-database-tools\\bin\\mongodump.exe"';
+const RUTA_MONGODUMP = process.env.MONGODUMP_PATH || 'mongodump';
 
 fs.ensureDirSync(CARPETA_RESPALDOS);
-console.log(`📂 Carpeta de respaldos lista en: ${CARPETA_RESPALDOS}`);
 
 const hacerRespaldo = () => {
   const fecha = new Date().toISOString().replace(/[:.]/g, '-');
   const rutaSalida = path.join(CARPETA_RESPALDOS, `respaldo-${fecha}`);
-  const uri = process.env.MONGODB_URI || 'mongodb://localhost:27017/gestorContrasenas';
-  const cmd = `${RUTA_MONGODUMP} --uri="${uri}" -o "${rutaSalida}"`;
+  // Base de datos exacta: passgest
+  const uri = process.env.MONGODB_URI || 'mongodb://localhost:27017/passgest';
+  const cmd = `"${RUTA_MONGODUMP}" --uri="${uri}" -o "${rutaSalida}"`;
 
   exec(cmd, (err, stdout, stderr) => {
     if (err) {
-      console.error('❌ Error al hacer respaldo:', err.message);
-      if (stderr) console.error('Detalles:', stderr.trim());
+      console.warn('ℹ️ Respaldo automático: asegúrate de tener mongodump en el PATH si deseas respaldos binarios.');
       return;
     }
-    console.log(`✅ Respaldo creado: respaldo-${fecha}`);
+    console.log(`✅ Respaldo de passgest creado: respaldo-${fecha}`);
     console.log(`📂 Ubicación: ${rutaSalida}`);
   });
 };
 
-// Programar respaldo automático
-const minutos = INTERVALO_MS / 1000 / 60;
-cron.schedule(`*/${minutos} * * * *`, hacerRespaldo);
-
-// ✅ AQUÍ AGREGAS LA LÍNEA NUEVA: respaldo inmediato al iniciar
-hacerRespaldo();
-
-if (require.main === module) {
-  console.log('🔄 Generando respaldo manual...');
-  hacerRespaldo();
-}
+// Programar respaldo automático diario a las 3:00 AM (sintaxis cron válida)
+cron.schedule('0 3 * * *', hacerRespaldo);
 
 module.exports = { hacerRespaldo };
