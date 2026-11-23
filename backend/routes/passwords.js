@@ -7,7 +7,8 @@ const {
   obtenerPorId,
   actualizar,
   eliminar,
-  generar
+  generar,
+  auditarSalud
 } = require('../controllers/passwordController');
 
 const router = express.Router();
@@ -15,7 +16,8 @@ const router = express.Router();
 // Todas las rutas de contraseñas requieren autenticación con token JWT
 router.use(verificarToken);
 
-// Endpoints CRUD
+// Endpoints
+router.get('/salud', auditarSalud);
 router.get('/', obtenerTodas);
 router.post('/', crear);
 router.post('/generar', generar);

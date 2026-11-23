@@ -15,16 +15,31 @@ export default function Gestor() {
   });
   const [longitud, setLongitud] = useState(16);
   const [mostrarPassForm, setMostrarPassForm] = useState(false);
-  const [visibilidad, setVisibilidad] = useState({}); // { [id]: boolean }
+  const [visibilidad, setVisibilidad] = useState({});
   const [copiadoId, setCopiadoId] = useState(null);
   const [mensaje, setMensaje] = useState({ texto: '', tipo: '' });
   const [cargando, setCargando] = useState(false);
-  const navigate = useNavigate();
+  
+  // Estado para modal de perfil y seguridad
+  const [mostrarModalPerfil, setMostrarModalPerfil] = useState(false);
+  const [perfil, setPerfil] = useState(null);
+  const [salud, setSalud] = useState(null);
+  
+  // Estados para cambio de contraseña maestra
+  const [passActual, setPassActual] = useState('');
+  const [passNueva, setPassNueva] = useState('');
+  
+  // Estados para 2FA
+  const [qr2FA, setQr2FA] = useState(null);
+  const [secretoTemporal2FA, setSecretoTemporal2FA] = useState('');
+  const [token2FAInput, setToken2FAInput] = useState('');
 
+  const navigate = useNavigate();
   const usuarioSesion = JSON.parse(localStorage.getItem('passgest_usuario') || '{}');
 
   useEffect(() => {
     cargarDatos();
+    cargarSalud();
   }, []);
 
   const mostrarAlerta = (texto, tipo = 'success') => {
@@ -40,10 +55,86 @@ export default function Gestor() {
         setLista(res.data.datos || []);
       }
     } catch (err) {
-      console.error('Error al cargar datos:', err);
       mostrarAlerta('No se pudieron cargar las contraseñas', 'error');
     } finally {
       setCargando(false);
+    }
+  };
+
+  const cargarSalud = async () => {
+    try {
+      const res = await api.get('/passwords/salud');
+      if (res.data.ok) setSalud(res.data);
+    } catch (_) {}
+  };
+
+  const abrirPerfil = async () => {
+    setMostrarModalPerfil(true);
+    try {
+      const res = await api.get('/auth/perfil');
+      if (res.data.ok) setPerfil(res.data.usuario);
+      cargarSalud();
+    } catch (_) {}
+  };
+
+  const cambiarPassMaestra = async (e) => {
+    e.preventDefault();
+    try {
+      const res = await api.put('/auth/cambiar-contrasena', {
+        contrasenaActual: passActual,
+        contrasenaNueva: passNueva
+      });
+      if (res.data.ok) {
+        mostrarAlerta('✅ Contraseña maestra actualizada');
+        setPassActual('');
+        setPassNueva('');
+      }
+    } catch (err) {
+      mostrarAlerta(err.response?.data?.error || 'Error al cambiar contraseña', 'error');
+    }
+  };
+
+  const iniciarConfiguracion2FA = async () => {
+    try {
+      const res = await api.post('/auth/2fa/generar');
+      if (res.data.ok) {
+        setQr2FA(res.data.qrDataUrl);
+        setSecretoTemporal2FA(res.data.secretoTemporal);
+      }
+    } catch (err) {
+      mostrarAlerta('Error al generar código 2FA', 'error');
+    }
+  };
+
+  const confirmarActivacion2FA = async () => {
+    try {
+      const res = await api.post('/auth/2fa/activar', {
+        token2FA: token2FAInput,
+        secretoTemporal: secretoTemporal2FA
+      });
+      if (res.data.ok) {
+        mostrarAlerta('✅ 2FA Activado exitosamente');
+        setQr2FA(null);
+        setSecretoTemporal2FA('');
+        setToken2FAInput('');
+        setPerfil((prev) => ({ ...prev, mfaHabilitado: true }));
+      }
+    } catch (err) {
+      mostrarAlerta(err.response?.data?.error || 'Código 2FA incorrecto', 'error');
+    }
+  };
+
+  const desactivar2FA = async () => {
+    const pass = prompt('Ingresa tu contraseña maestra para desactivar 2FA:');
+    if (!pass) return;
+    try {
+      const res = await api.post('/auth/2fa/desactivar', { contrasena: pass });
+      if (res.data.ok) {
+        mostrarAlerta('2FA Desactivado');
+        setPerfil((prev) => ({ ...prev, mfaHabilitado: false }));
+      }
+    } catch (err) {
+      mostrarAlerta(err.response?.data?.error || 'Error al desactivar', 'error');
     }
   };
 
@@ -55,9 +146,7 @@ export default function Gestor() {
         setMostrarPassForm(true);
         mostrarAlerta('Contraseña segura generada');
       }
-    } catch (err) {
-      console.error('Error al generar:', err);
-    }
+    } catch (err) {}
   };
 
   const guardar = async (e) => {
@@ -72,8 +161,8 @@ export default function Gestor() {
       }
       cancelarEdicion();
       cargarDatos();
+      cargarSalud();
     } catch (err) {
-      console.error('Error al guardar:', err);
       mostrarAlerta(err.response?.data?.error || 'Error al guardar', 'error');
     }
   };
@@ -102,8 +191,8 @@ export default function Gestor() {
       await api.delete(`/passwords/${id}`);
       mostrarAlerta(`Cuenta "${servicio}" eliminada`);
       cargarDatos();
+      cargarSalud();
     } catch (err) {
-      console.error('Error al borrar:', err);
       mostrarAlerta('No se pudo eliminar la contraseña', 'error');
     }
   };
@@ -135,23 +224,48 @@ export default function Gestor() {
 
   return (
     <div style={styles.contenedor}>
-      {/* Barra superior de usuario */}
+      {/* Barra superior */}
       <header style={styles.topBar}>
         <div>
           <h2 style={{ margin: 0, color: '#1e293b' }}>🔐 PassGest</h2>
           <span style={{ fontSize: '13px', color: '#64748b' }}>
-            Usuario: <strong>{usuarioSesion.nombre || 'Usuario'}</strong> ({usuarioSesion.correo})
-            {usuarioSesion.rol === 'admin' && (
-              <span style={styles.badgeAdmin}>Admin</span>
-            )}
+            Bóveda de <strong>{usuarioSesion.nombre || 'Usuario'}</strong> ({usuarioSesion.correo})
+            {usuarioSesion.rol === 'admin' && <span style={styles.badgeAdmin}>Admin</span>}
           </span>
         </div>
-        <button onClick={cerrarSesion} style={styles.btnSalir}>
-          Cerrar Sesión 🚪
-        </button>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button onClick={abrirPerfil} style={styles.btnPerfil}>
+            ⚙️ Mi Cuenta & 2FA
+          </button>
+          <button onClick={cerrarSesion} style={styles.btnSalir}>
+            Salir 🚪
+          </button>
+        </div>
       </header>
 
-      {/* Alerta de notificación */}
+      {/* Widget de Salud de la Bóveda */}
+      {salud && salud.total > 0 && (
+        <div style={styles.widgetSalud}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <span style={{ fontWeight: '600', color: '#1e293b' }}>
+              🛡️ Seguridad de tu Bóveda: <strong>{salud.puntaje}%</strong>
+            </span>
+            <span style={{ fontSize: 13, color: '#64748b' }}>
+              {salud.fuertes} Fuertes • {salud.debiles} Débiles • {salud.reutilizadas} Repetidas
+            </span>
+          </div>
+          <div style={styles.barraContenedor}>
+            <div
+              style={{
+                ...styles.barraProgreso,
+                width: `${salud.puntaje}%`,
+                background: salud.puntaje > 80 ? '#10b981' : salud.puntaje > 50 ? '#f59e0b' : '#ef4444'
+              }}
+            />
+          </div>
+        </div>
+      )}
+
       {mensaje.texto && (
         <div style={mensaje.tipo === 'error' ? styles.alertaError : styles.alertaExito}>
           {mensaje.texto}
@@ -195,7 +309,6 @@ export default function Gestor() {
                 type="button"
                 onClick={() => setMostrarPassForm(!mostrarPassForm)}
                 style={styles.btnOjo}
-                title="Mostrar/Ocultar"
               >
                 {mostrarPassForm ? '👁️' : '🙈'}
               </button>
@@ -222,7 +335,6 @@ export default function Gestor() {
             style={{ ...styles.input, marginTop: 12 }}
           />
 
-          {/* Generador seguro */}
           <div style={styles.panelGenerador}>
             <span style={{ fontSize: 14, color: '#475569' }}>
               Longitud: <strong>{longitud}</strong>
@@ -253,7 +365,7 @@ export default function Gestor() {
         </form>
       </section>
 
-      {/* Barra de búsqueda y listado */}
+      {/* Listado */}
       <div style={styles.seccionLista}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
           <h3 style={{ margin: 0, color: '#1e293b' }}>
@@ -292,25 +404,13 @@ export default function Gestor() {
                   <code style={styles.codigoPass}>
                     {visibilidad[item._id] ? item.contrasena : '••••••••••••'}
                   </code>
-                  <button
-                    onClick={() => toggleVerContrasena(item._id)}
-                    style={styles.btnMini}
-                    title="Revelar/Ocultar"
-                  >
+                  <button onClick={() => toggleVerContrasena(item._id)} style={styles.btnMini}>
                     {visibilidad[item._id] ? '🙈' : '👁️'}
                   </button>
-                  <button
-                    onClick={() => copiarPortapapeles(item._id, item.contrasena)}
-                    style={styles.btnCopiar}
-                  >
+                  <button onClick={() => copiarPortapapeles(item._id, item.contrasena)} style={styles.btnCopiar}>
                     {copiadoId === item._id ? '✅ Copiada' : '📋 Copiar'}
                   </button>
                 </div>
-                {item.notas && (
-                  <div style={{ fontSize: 13, color: '#64748b', marginTop: 6, fontStyle: 'italic' }}>
-                    Notas: {item.notas}
-                  </div>
-                )}
               </div>
 
               <div style={styles.accionesTarjeta}>
@@ -325,207 +425,134 @@ export default function Gestor() {
           ))
         )}
       </div>
+
+      {/* MODAL DE MI CUENTA, SEGURIDAD & 2FA */}
+      {mostrarModalPerfil && (
+        <div style={styles.overlayModal}>
+          <div style={styles.modal}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+              <h3 style={{ margin: 0, color: '#1e293b' }}>👤 Mi Cuenta & Seguridad</h3>
+              <button onClick={() => { setMostrarModalPerfil(false); setQr2FA(null); }} style={styles.btnCerrarModal}>✕</button>
+            </div>
+
+            {perfil && (
+              <div style={{ marginBottom: 20, padding: 14, background: '#f8fafc', borderRadius: 8 }}>
+                <div><strong>Nombre:</strong> {perfil.nombre}</div>
+                <div><strong>Correo:</strong> {perfil.correo}</div>
+                <div><strong>Rol:</strong> {perfil.rol}</div>
+                <div><strong>Total de Contraseñas:</strong> {perfil.totalContrasenas}</div>
+              </div>
+            )}
+
+            {/* SECCIÓN 2FA */}
+            <div style={{ marginBottom: 24, padding: 16, border: '1px solid #e2e8f0', borderRadius: 8 }}>
+              <h4 style={{ margin: '0 0 10px 0', color: '#0f172a' }}>🛡️ Autenticación en Dos Pasos (2FA)</h4>
+              <p style={{ fontSize: 13, color: '#64748b', margin: '0 0 12px 0' }}>
+                Protege tu cuenta exigiendo un código dinámico de 6 dígitos al iniciar sesión.
+              </p>
+
+              {perfil?.mfaHabilitado ? (
+                <div>
+                  <div style={{ color: '#16a34a', fontWeight: 'bold', marginBottom: 10 }}>
+                    ✅ 2FA está ACTIVADO y protegiendo tu cuenta
+                  </div>
+                  <button onClick={desactivar2FA} style={styles.btnDesactivar2FA}>
+                    Desactivar 2FA
+                  </button>
+                </div>
+              ) : (
+                <div>
+                  {!qr2FA ? (
+                    <button onClick={iniciarConfiguracion2FA} style={styles.btnActivar2FA}>
+                      Configurar 2FA con Google Authenticator
+                    </button>
+                  ) : (
+                    <div style={{ textAlign: 'center' }}>
+                      <p style={{ fontSize: 13, fontWeight: '600' }}>1. Escanea este código QR:</p>
+                      <img src={qr2FA} alt="QR 2FA" style={{ width: 160, height: 160 }} />
+                      <p style={{ fontSize: 12, color: '#64748b' }}>Clave manual: <code>{secretoTemporal2FA}</code></p>
+                      
+                      <p style={{ fontSize: 13, fontWeight: '600', marginTop: 12 }}>2. Ingresa el código de 6 dígitos que aparece en la app:</p>
+                      <input
+                        type="text"
+                        maxLength={6}
+                        value={token2FAInput}
+                        onChange={(e) => setToken2FAInput(e.target.value.replace(/\D/g, ''))}
+                        placeholder="123456"
+                        style={{ ...styles.input, width: 140, textAlign: 'center', fontSize: 18, margin: '8px auto' }}
+                      />
+                      <br/>
+                      <button onClick={confirmarActivacion2FA} style={styles.btnActivar2FA}>
+                        Confirmar y Activar
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* CAMBIAR CONTRASEÑA MAESTRA */}
+            <div style={{ padding: 16, border: '1px solid #e2e8f0', borderRadius: 8 }}>
+              <h4 style={{ margin: '0 0 10px 0', color: '#0f172a' }}>🔑 Cambiar Contraseña Maestra</h4>
+              <form onSubmit={cambiarPassMaestra} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <input
+                  type="password"
+                  placeholder="Contraseña actual"
+                  value={passActual}
+                  onChange={(e) => setPassActual(e.target.value)}
+                  required
+                  style={styles.input}
+                />
+                <input
+                  type="password"
+                  placeholder="Nueva contraseña maestra"
+                  value={passNueva}
+                  onChange={(e) => setPassNueva(e.target.value)}
+                  required
+                  style={styles.input}
+                />
+                <button type="submit" style={styles.btnGuardar}>Actualizar Contraseña</button>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
 const styles = {
-  contenedor: {
-    maxWidth: 900,
-    margin: '0 auto',
-    padding: '20px',
-    fontFamily: 'system-ui, -apple-system, sans-serif'
-  },
-  topBar: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    background: '#ffffff',
-    padding: '16px 20px',
-    borderRadius: '10px',
-    marginBottom: '20px',
-    boxShadow: '0 2px 8px rgba(0,0,0,0.06)'
-  },
-  badgeAdmin: {
-    marginLeft: 8,
-    background: '#dc2626',
-    color: '#fff',
-    padding: '2px 8px',
-    borderRadius: '12px',
-    fontSize: '11px',
-    fontWeight: 'bold'
-  },
-  btnSalir: {
-    padding: '8px 14px',
-    background: '#f1f5f9',
-    color: '#475569',
-    border: '1px solid #cbd5e1',
-    borderRadius: '6px',
-    cursor: 'pointer',
-    fontWeight: '600'
-  },
-  alertaExito: {
-    padding: '12px 16px',
-    borderRadius: '8px',
-    backgroundColor: '#dcfce7',
-    color: '#166534',
-    marginBottom: '16px',
-    border: '1px solid #bbf7d0'
-  },
-  alertaError: {
-    padding: '12px 16px',
-    borderRadius: '8px',
-    backgroundColor: '#fee2e2',
-    color: '#991b1b',
-    marginBottom: '16px',
-    border: '1px solid #fecaca'
-  },
-  cardForm: {
-    background: '#ffffff',
-    padding: '22px',
-    borderRadius: '10px',
-    marginBottom: '24px',
-    boxShadow: '0 2px 8px rgba(0,0,0,0.06)'
-  },
-  grid2: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
-    gap: '12px'
-  },
-  input: {
-    width: '100%',
-    padding: '10px 12px',
-    borderRadius: '6px',
-    border: '1px solid #cbd5e1',
-    fontSize: '14px',
-    boxSizing: 'border-box'
-  },
-  btnOjo: {
-    position: 'absolute',
-    right: '8px',
-    top: '50%',
-    transform: 'translateY(-50%)',
-    background: 'none',
-    border: 'none',
-    cursor: 'pointer',
-    fontSize: '16px'
-  },
-  panelGenerador: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: '12px',
-    marginTop: '14px',
-    padding: '10px 14px',
-    background: '#f8fafc',
-    borderRadius: '6px',
-    border: '1px solid #e2e8f0',
-    flexWrap: 'wrap'
-  },
-  btnGenerar: {
-    padding: '6px 12px',
-    background: '#0d9488',
-    color: '#fff',
-    border: 'none',
-    borderRadius: '6px',
-    cursor: 'pointer',
-    fontSize: '13px',
-    fontWeight: '600'
-  },
-  btnGuardar: {
-    flex: 1,
-    padding: '12px',
-    background: '#2563eb',
-    color: '#fff',
-    border: 'none',
-    borderRadius: '6px',
-    fontSize: '15px',
-    fontWeight: '600',
-    cursor: 'pointer'
-  },
-  btnCancelar: {
-    padding: '12px 20px',
-    background: '#94a3b8',
-    color: '#fff',
-    border: 'none',
-    borderRadius: '6px',
-    fontSize: '15px',
-    cursor: 'pointer'
-  },
-  seccionLista: {
-    marginTop: '20px'
-  },
-  tarjeta: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    background: '#ffffff',
-    padding: '16px',
-    borderRadius: '8px',
-    marginBottom: '10px',
-    boxShadow: '0 1px 4px rgba(0,0,0,0.05)',
-    border: '1px solid #e2e8f0'
-  },
-  badgeCategoria: {
-    background: '#e0e7ff',
-    color: '#3730a3',
-    padding: '2px 8px',
-    borderRadius: '10px',
-    fontSize: '11px',
-    fontWeight: '600'
-  },
-  codigoPass: {
-    background: '#f1f5f9',
-    padding: '4px 8px',
-    borderRadius: '4px',
-    fontFamily: 'monospace',
-    fontSize: '14px',
-    color: '#0f172a'
-  },
-  btnMini: {
-    background: 'none',
-    border: 'none',
-    cursor: 'pointer',
-    fontSize: '14px',
-    padding: '2px 4px'
-  },
-  btnCopiar: {
-    padding: '4px 8px',
-    fontSize: '12px',
-    background: '#f1f5f9',
-    border: '1px solid #cbd5e1',
-    borderRadius: '4px',
-    cursor: 'pointer'
-  },
-  accionesTarjeta: {
-    display: 'flex',
-    gap: '6px',
-    marginLeft: '12px'
-  },
-  btnEditar: {
-    padding: '6px 12px',
-    background: '#fef3c7',
-    color: '#92400e',
-    border: '1px solid #fde68a',
-    borderRadius: '6px',
-    cursor: 'pointer',
-    fontSize: '13px',
-    fontWeight: '600'
-  },
-  btnBorrar: {
-    padding: '6px 10px',
-    background: '#fee2e2',
-    color: '#b91c1c',
-    border: '1px solid #fecaca',
-    borderRadius: '6px',
-    cursor: 'pointer',
-    fontSize: '13px'
-  },
-  vacio: {
-    textAlign: 'center',
-    padding: '40px',
-    color: '#64748b',
-    background: '#fff',
-    borderRadius: '8px',
-    border: '1px dashed #cbd5e1'
-  }
+  contenedor: { maxWidth: 900, margin: '0 auto', padding: '20px', fontFamily: 'system-ui, -apple-system, sans-serif' },
+  topBar: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#ffffff', padding: '16px 20px', borderRadius: '10px', marginBottom: '14px', boxShadow: '0 2px 8px rgba(0,0,0,0.06)' },
+  badgeAdmin: { marginLeft: 8, background: '#dc2626', color: '#fff', padding: '2px 8px', borderRadius: '12px', fontSize: '11px', fontWeight: 'bold' },
+  btnPerfil: { padding: '8px 14px', background: '#e0e7ff', color: '#3730a3', border: '1px solid #c7d2fe', borderRadius: '6px', cursor: 'pointer', fontWeight: '600' },
+  btnSalir: { padding: '8px 14px', background: '#f1f5f9', color: '#475569', border: '1px solid #cbd5e1', borderRadius: '6px', cursor: 'pointer', fontWeight: '600' },
+  widgetSalud: { background: '#ffffff', padding: '12px 18px', borderRadius: '8px', marginBottom: '16px', boxShadow: '0 1px 4px rgba(0,0,0,0.05)', border: '1px solid #e2e8f0' },
+  barraContenedor: { width: '100%', height: 8, background: '#e2e8f0', borderRadius: 4, marginTop: 8, overflow: 'hidden' },
+  barraProgreso: { height: '100%', borderRadius: 4, transition: 'width 0.3s ease' },
+  alertaExito: { padding: '12px 16px', borderRadius: '8px', backgroundColor: '#dcfce7', color: '#166534', marginBottom: '16px', border: '1px solid #bbf7d0' },
+  alertaError: { padding: '12px 16px', borderRadius: '8px', backgroundColor: '#fee2e2', color: '#991b1b', marginBottom: '16px', border: '1px solid #fecaca' },
+  cardForm: { background: '#ffffff', padding: '22px', borderRadius: '10px', marginBottom: '24px', boxShadow: '0 2px 8px rgba(0,0,0,0.06)' },
+  grid2: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '12px' },
+  input: { width: '100%', padding: '10px 12px', borderRadius: '6px', border: '1px solid #cbd5e1', fontSize: '14px', boxSizing: 'border-box' },
+  btnOjo: { position: 'absolute', right: '8px', top: '50%', transform: 'translateY(-50%)', background: 'none', border: 'none', cursor: 'pointer', fontSize: '16px' },
+  panelGenerador: { display: 'flex', alignItems: 'center', gap: '12px', marginTop: '14px', padding: '10px 14px', background: '#f8fafc', borderRadius: '6px', border: '1px solid #e2e8f0', flexWrap: 'wrap' },
+  btnGenerar: { padding: '6px 12px', background: '#0d9488', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontSize: '13px', fontWeight: '600' },
+  btnGuardar: { flex: 1, padding: '12px', background: '#2563eb', color: '#fff', border: 'none', borderRadius: '6px', fontSize: '15px', fontWeight: '600', cursor: 'pointer' },
+  btnCancelar: { padding: '12px 20px', background: '#94a3b8', color: '#fff', border: 'none', borderRadius: '6px', fontSize: '15px', cursor: 'pointer' },
+  seccionLista: { marginTop: '20px' },
+  tarjeta: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#ffffff', padding: '16px', borderRadius: '8px', marginBottom: '10px', boxShadow: '0 1px 4px rgba(0,0,0,0.05)', border: '1px solid #e2e8f0' },
+  badgeCategoria: { background: '#e0e7ff', color: '#3730a3', padding: '2px 8px', borderRadius: '10px', fontSize: '11px', fontWeight: '600' },
+  codigoPass: { background: '#f1f5f9', padding: '4px 8px', borderRadius: '4px', fontFamily: 'monospace', fontSize: '14px', color: '#0f172a' },
+  btnMini: { background: 'none', border: 'none', cursor: 'pointer', fontSize: '14px', padding: '2px 4px' },
+  btnCopiar: { padding: '4px 8px', fontSize: '12px', background: '#f1f5f9', border: '1px solid #cbd5e1', borderRadius: '4px', cursor: 'pointer' },
+  accionesTarjeta: { display: 'flex', gap: '6px', marginLeft: '12px' },
+  btnEditar: { padding: '6px 12px', background: '#fef3c7', color: '#92400e', border: '1px solid #fde68a', borderRadius: '6px', cursor: 'pointer', fontSize: '13px', fontWeight: '600' },
+  btnBorrar: { padding: '6px 10px', background: '#fee2e2', color: '#b91c1c', border: '1px solid #fecaca', borderRadius: '6px', cursor: 'pointer', fontSize: '13px' },
+  vacio: { textAlign: 'center', padding: '40px', color: '#64748b', background: '#fff', borderRadius: '8px', border: '1px dashed #cbd5e1' },
+  overlayModal: { position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000, padding: 20 },
+  modal: { width: '100%', maxWidth: 520, background: '#fff', borderRadius: 12, padding: 24, maxHeight: '90vh', overflowY: 'auto', boxShadow: '0 10px 25px rgba(0,0,0,0.2)' },
+  btnCerrarModal: { background: 'none', border: 'none', fontSize: 20, cursor: 'pointer', color: '#64748b' },
+  btnActivar2FA: { padding: '10px 16px', background: '#10b981', color: '#fff', border: 'none', borderRadius: 6, fontWeight: '600', cursor: 'pointer' },
+  btnDesactivar2FA: { padding: '8px 14px', background: '#fee2e2', color: '#b91c1c', border: '1px solid #fecaca', borderRadius: 6, fontWeight: '600', cursor: 'pointer' }
 };

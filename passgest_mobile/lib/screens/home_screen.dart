@@ -110,6 +110,64 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  void _mostrarInfoCuenta() {
+    final usuario = ApiService.usuarioActual;
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Row(
+          children: [
+            Icon(Icons.person, color: Colors.blue),
+            SizedBox(width: 8),
+            Text('Mi Cuenta Única'),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Nombre: ${usuario?['nombre'] ?? 'Usuario'}', style: const TextStyle(fontWeight: FontWeight.bold)),
+            const SizedBox(height: 6),
+            Text('Correo: ${usuario?['correo'] ?? ''}'),
+            const SizedBox(height: 6),
+            Text('Rol: ${usuario?['rol'] ?? 'usuario'}'),
+            const SizedBox(height: 6),
+            Text('Total en Bóveda: ${_contrasenas.length} contraseñas'),
+            const Divider(height: 24),
+            Row(
+              children: [
+                Icon(
+                  usuario?['mfaHabilitado'] == true ? Icons.verified_user : Icons.gpp_maybe,
+                  color: usuario?['mfaHabilitado'] == true ? Colors.green : Colors.orange,
+                  size: 20,
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    usuario?['mfaHabilitado'] == true 
+                        ? '2FA Activado y Seguro' 
+                        : '2FA Desactivado (Configúralo en la Web)',
+                    style: TextStyle(
+                      fontSize: 12, 
+                      color: usuario?['mfaHabilitado'] == true ? Colors.green[800] : Colors.orange[800],
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cerrar'),
+          ),
+        ],
+      ),
+    );
+  }
+
   void _mostrarMensaje(String texto) {
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -136,6 +194,11 @@ class _HomeScreenState extends State<HomeScreen> {
         backgroundColor: Colors.blue[800],
         foregroundColor: Colors.white,
         actions: [
+          IconButton(
+            icon: const Icon(Icons.account_circle),
+            tooltip: 'Mi Cuenta',
+            onPressed: _mostrarInfoCuenta,
+          ),
           if (esAdmin)
             IconButton(
               icon: const Icon(Icons.admin_panel_settings),

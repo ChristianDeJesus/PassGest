@@ -12,6 +12,8 @@ class PantallaLogin extends StatefulWidget {
 class _PantallaLoginState extends State<PantallaLogin> {
   final _correoCtrl = TextEditingController();
   final _passCtrl = TextEditingController();
+  final _codigo2faCtrl = TextEditingController();
+  bool _requiere2FA = false;
   bool _cargando = false;
   String? _error;
 
@@ -24,9 +26,18 @@ class _PantallaLoginState extends State<PantallaLogin> {
     final resultado = await ApiService.login(
       _correoCtrl.text.trim(),
       _passCtrl.text,
+      codigo2fa: _requiere2FA ? _codigo2faCtrl.text.trim() : null,
     );
 
     setState(() => _cargando = false);
+
+    if (resultado['requiere2FA'] == true) {
+      setState(() {
+        _requiere2FA = true;
+        _error = null;
+      });
+      return;
+    }
 
     if (resultado['ok'] == true) {
       if (mounted) {
@@ -46,40 +57,98 @@ class _PantallaLoginState extends State<PantallaLogin> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text('🔐 PassGest', style: TextStyle(fontSize: 28)),
-              const SizedBox(height: 32),
-              TextField(
-                controller: _correoCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Correo',
-                  border: OutlineInputBorder(),
-                ),
-                keyboardType: TextInputType.emailAddress,
+              Icon(
+                _requiere2FA ? Icons.shield : Icons.lock_outline,
+                size: 64,
+                color: Colors.blue[800],
               ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: _passCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Contraseña',
-                  border: OutlineInputBorder(),
-                ),
-                obscureText: true,
+              const SizedBox(height: 12),
+              Text(
+                _requiere2FA ? 'Verificación 2FA' : '🔐 PassGest',
+                style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold),
               ),
-              if (_error != null) ...[
+              const SizedBox(height: 6),
+              Text(
+                _requiere2FA
+                    ? 'Ingresa el código dinámico de tu aplicación de autenticación'
+                    : 'Bóveda Segura de Contraseñas',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 14, color: Colors.grey[600]),
+              ),
+              const SizedBox(height: 28),
+
+              if (!_requiere2FA) ...[
+                TextField(
+                  controller: _correoCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Correo Electrónico',
+                    prefixIcon: Icon(Icons.email_outlined),
+                    border: OutlineInputBorder(),
+                  ),
+                  keyboardType: TextInputType.emailAddress,
+                ),
                 const SizedBox(height: 16),
-                Text(_error!, style: const TextStyle(color: Colors.red)),
+                TextField(
+                  controller: _passCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Contraseña Maestra',
+                    prefixIcon: Icon(Icons.key_outlined),
+                    border: OutlineInputBorder(),
+                  ),
+                  obscureText: true,
+                ),
+              ] else ...[
+                TextField(
+                  controller: _codigo2faCtrl,
+                  decoration: const InputDecoration(
+                    labelText: 'Código 2FA de 6 dígitos',
+                    prefixIcon: Icon(Icons.security),
+                    border: OutlineInputBorder(),
+                    hintText: '123456',
+                  ),
+                  keyboardType: TextInputType.number,
+                  maxLength: 6,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(fontSize: 22, letterSpacing: 4, fontWeight: FontWeight.bold),
+                ),
               ],
-              const SizedBox(height: 24),
+
+              if (_error != null) ...[
+                const SizedBox(height: 12),
+                Text(_error!, style: const TextStyle(color: Colors.red), textAlign: TextAlign.center),
+              ],
+              const SizedBox(height: 20),
+
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
                   onPressed: _cargando ? null : _iniciarSesion,
+                  style: ElevatedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    backgroundColor: Colors.blue[800],
+                    foregroundColor: Colors.white,
+                  ),
                   child: _cargando
-                      ? const CircularProgressIndicator(color: Colors.white)
-                      : const Text('Iniciar Sesión'),
+                      ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                      : Text(_requiere2FA ? 'Confirmar Código' : 'Iniciar Sesión'),
                 ),
               ),
-              // Después del botón "Iniciar Sesión" agrega:
+
+              if (_requiere2FA) ...[
+                const SizedBox(height: 12),
+                TextButton(
+                  onPressed: () {
+                    setState(() {
+                      _requiere2FA = false;
+                      _codigo2faCtrl.clear();
+                      _error = null;
+                    });
+                  },
+                  child: const Text('← Regresar'),
+                ),
+              ],
+
+              if (!_requiere2FA) ...[
                 const SizedBox(height: 16),
                 TextButton.icon(
                   icon: const Icon(Icons.person_add),
@@ -88,6 +157,7 @@ class _PantallaLoginState extends State<PantallaLogin> {
                     Navigator.pushNamed(context, '/registro');
                   },
                 ),
+              ],
             ],
           ),
         ),

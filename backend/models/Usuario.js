@@ -23,10 +23,22 @@ const EsquemaUsuario = new mongoose.Schema({
     type: String,
     enum: ['usuario', 'admin'],
     default: 'usuario'
+  },
+  mfaHabilitado: {
+    type: Boolean,
+    default: false
+  },
+  mfaSecret: {
+    type: String,
+    default: null
+  },
+  ultimoAcceso: {
+    type: Date,
+    default: Date.now
   }
 }, { 
   timestamps: true,
-  collection: 'usuarios' // Coincide exactamente con la colección en MongoDB Compass
+  collection: 'usuarios'
 });
 
 // Encriptar contraseña antes de guardar con bcrypt
@@ -41,5 +53,4 @@ EsquemaUsuario.methods.compararContrasena = async function (textoPlano) {
   return await bcrypt.compare(textoPlano, this.contrasena);
 };
 
-// Se vincula explícitamente a la colección 'usuarios'
 module.exports = mongoose.model('Usuario', EsquemaUsuario, 'usuarios');

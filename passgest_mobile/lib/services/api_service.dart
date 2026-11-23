@@ -33,16 +33,34 @@ class ApiService {
   // ─── Obtener datos del usuario activo ───
   static Map<String, dynamic>? get usuarioActual => _usuario;
 
-  // ─── Iniciar sesión ───
-  static Future<Map<String, dynamic>> login(String correo, String contrasena) async {
+  // ─── Iniciar sesión (con soporte para 2FA) ───
+  static Future<Map<String, dynamic>> login(
+    String correo, 
+    String contrasena, {
+    String? codigo2fa,
+  }) async {
     try {
+      final body = <String, dynamic>{
+        'correo': correo.trim(),
+        'contrasena': contrasena,
+      };
+      if (codigo2fa != null && codigo2fa.isNotEmpty) {
+        body['codigo2fa'] = codigo2fa.trim();
+      }
+
       final res = await http.post(
         Uri.parse('$baseUrl/auth/login'),
         headers: {'Content-Type': 'application/json'},
-        body: jsonEncode({'correo': correo.trim(), 'contrasena': contrasena}),
+        body: jsonEncode(body),
       ).timeout(const Duration(seconds: 15));
 
       final datos = jsonDecode(res.body);
+
+      // Si el servidor requiere 2FA
+      if (datos['requiere2FA'] == true) {
+        return {'ok': true, 'requiere2FA': true, 'mensaje': datos['mensaje']};
+      }
+
       if (res.statusCode == 200 && datos['token'] != null) {
         await guardarSesion(datos);
         return {'ok': true, 'usuario': datos['usuario']};

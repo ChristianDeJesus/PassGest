@@ -19,7 +19,6 @@ const crear = async (req, res) => {
       });
     }
 
-    // Cifrar la contraseña antes de guardarla
     const contrasenaCifrada = cifrar(contrasena);
 
     const nueva = new Contrasena({
@@ -62,7 +61,6 @@ const obtenerTodas = async (req, res) => {
       _id: item._id,
       servicio: item.servicio,
       usuario: item.usuario,
-      // Retrocompatibilidad con clientes anteriores que lean 'nombre' o 'correo':
       nombre: item.servicio,
       correo: item.usuario,
       contrasena: descifrar(item.contrasena),
@@ -122,7 +120,6 @@ const actualizar = async (req, res) => {
     if (notas !== undefined) datosActualizados.notas = notas;
     if (categoria !== undefined) datosActualizados.categoria = categoria;
 
-    // Si se envía una contraseña nueva, la ciframos
     if (contrasena) {
       datosActualizados.contrasena = cifrar(contrasena);
     }
@@ -189,11 +186,74 @@ const generar = (req, res) => {
   }
 };
 
+/**
+ * Auditoría de salud de contraseñas de la cuenta única
+ */
+const auditarSalud = async (req, res) => {
+  try {
+    const lista = await Contrasena.find({ usuarioId: req.usuarioId });
+    const conteoContrasenas = {};
+    let debiles = 0;
+    let fuertes = 0;
+
+    const detalles = lista.map(c => {
+      const pass = descifrar(c.contrasena);
+      conteoContrasenas[pass] = (conteoContrasenas[pass] || 0) + 1;
+
+      const tieneNumero = /\d/.test(pass);
+      const tieneSimbolo = /[!@#$%^&*()_+\-=[\]{}|;:,.<>?]/.test(pass);
+      const tieneMayus = /[A-Z]/.test(pass);
+      const esLargo = pass.length >= 10;
+
+      let nivel = 'Media';
+      if (pass.length < 8 || (!tieneNumero && !tieneSimbolo)) {
+        nivel = 'Débil';
+        debiles++;
+      } else if (esLargo && tieneNumero && tieneSimbolo && tieneMayus) {
+        nivel = 'Fuerte';
+        fuertes++;
+      }
+
+      return {
+        _id: c._id,
+        servicio: c.servicio,
+        usuario: c.usuario,
+        longitud: pass.length,
+        nivel
+      };
+    });
+
+    let reutilizadas = 0;
+    Object.values(conteoContrasenas).forEach(cant => {
+      if (cant > 1) reutilizadas += cant;
+    });
+
+    const total = lista.length;
+    let puntaje = 100;
+    if (total > 0) {
+      puntaje = Math.max(0, Math.round(((fuertes * 1) + ((total - debiles - fuertes) * 0.5) - (reutilizadas * 0.3)) / total * 100));
+    }
+
+    res.json({
+      ok: true,
+      total,
+      debiles,
+      fuertes,
+      reutilizadas,
+      puntaje,
+      detalles
+    });
+  } catch (err) {
+    res.status(500).json({ ok: false, error: err.message });
+  }
+};
+
 module.exports = {
   crear,
   obtenerTodas,
   obtenerPorId,
   actualizar,
   eliminar,
-  generar
+  generar,
+  auditarSalud
 };
