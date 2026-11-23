@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../services/api_service.dart';
+import '../services/biometric_service.dart';
 import 'formulario_agregar.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -110,60 +111,91 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  void _mostrarInfoCuenta() {
+  void _mostrarInfoCuenta() async {
     final usuario = ApiService.usuarioActual;
+    final soportaBiometria = await BiometricService.puedeAutenticar();
+    bool biometriaActiva = await BiometricService.estaHabilitada();
+
+    if (!mounted) return;
+
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Row(
-          children: [
-            Icon(Icons.person, color: Colors.blue),
-            SizedBox(width: 8),
-            Text('Mi Cuenta Única'),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Nombre: ${usuario?['nombre'] ?? 'Usuario'}', style: const TextStyle(fontWeight: FontWeight.bold)),
-            const SizedBox(height: 6),
-            Text('Correo: ${usuario?['correo'] ?? ''}'),
-            const SizedBox(height: 6),
-            Text('Rol: ${usuario?['rol'] ?? 'usuario'}'),
-            const SizedBox(height: 6),
-            Text('Total en Bóveda: ${_contrasenas.length} contraseñas'),
-            const Divider(height: 24),
-            Row(
-              children: [
-                Icon(
-                  usuario?['mfaHabilitado'] == true ? Icons.verified_user : Icons.gpp_maybe,
-                  color: usuario?['mfaHabilitado'] == true ? Colors.green : Colors.orange,
-                  size: 20,
-                ),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    usuario?['mfaHabilitado'] == true 
-                        ? '2FA Activado y Seguro' 
-                        : '2FA Desactivado (Configúralo en la Web)',
-                    style: TextStyle(
-                      fontSize: 12, 
-                      color: usuario?['mfaHabilitado'] == true ? Colors.green[800] : Colors.orange[800],
-                      fontWeight: FontWeight.w600,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Row(
+            children: [
+              Icon(Icons.person, color: Colors.blue),
+              SizedBox(width: 8),
+              Text('Mi Cuenta Única'),
+            ],
+          ),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Nombre: ${usuario?['nombre'] ?? 'Usuario'}', style: const TextStyle(fontWeight: FontWeight.bold)),
+              const SizedBox(height: 6),
+              Text('Correo: ${usuario?['correo'] ?? ''}'),
+              const SizedBox(height: 6),
+              Text('Rol: ${usuario?['rol'] ?? 'usuario'}'),
+              const SizedBox(height: 6),
+              Text('Total en Bóveda: ${_contrasenas.length} contraseñas'),
+              const Divider(height: 24),
+              Row(
+                children: [
+                  Icon(
+                    usuario?['mfaHabilitado'] == true ? Icons.verified_user : Icons.gpp_maybe,
+                    color: usuario?['mfaHabilitado'] == true ? Colors.green : Colors.orange,
+                    size: 20,
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      usuario?['mfaHabilitado'] == true 
+                          ? '2FA Activado y Seguro' 
+                          : '2FA Desactivado (Configúralo en la Web)',
+                      style: TextStyle(
+                        fontSize: 12, 
+                        color: usuario?['mfaHabilitado'] == true ? Colors.green[800] : Colors.orange[800],
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
+                ],
+              ),
+              if (soportaBiometria) ...[
+                const Divider(height: 20),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  secondary: const Icon(Icons.fingerprint, color: Colors.blue),
+                  title: const Text('Desbloqueo Biométrico', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+                  subtitle: const Text('Huella Dactilar o Face ID', style: TextStyle(fontSize: 12)),
+                  value: biometriaActiva,
+                  onChanged: (bool valor) async {
+                    if (valor) {
+                      final ok = await BiometricService.autenticar(mensaje: 'Confirma para activar el desbloqueo biométrico');
+                      if (ok) {
+                        await BiometricService.setHabilitada(true);
+                        setDialogState(() => biometriaActiva = true);
+                        _mostrarMensaje('✅ Desbloqueo biométrico activado');
+                      }
+                    } else {
+                      await BiometricService.setHabilitada(false);
+                      setDialogState(() => biometriaActiva = false);
+                      _mostrarMensaje('Desbloqueo biométrico desactivado');
+                    }
+                  },
                 ),
               ],
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cerrar'),
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cerrar'),
-          ),
-        ],
       ),
     );
   }

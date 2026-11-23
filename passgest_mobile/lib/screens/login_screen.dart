@@ -1,6 +1,7 @@
 // screens/login_screen.dart
 import 'package:flutter/material.dart';
 import '../services/api_service.dart';
+import '../services/biometric_service.dart';
 
 class PantallaLogin extends StatefulWidget {
   const PantallaLogin({super.key});
@@ -15,7 +16,46 @@ class _PantallaLoginState extends State<PantallaLogin> {
   final _codigo2faCtrl = TextEditingController();
   bool _requiere2FA = false;
   bool _cargando = false;
+  bool _soportaBiometria = false;
+  bool _biometriaHabilitada = false;
+  bool _tieneSesionPrevia = false;
   String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _verificarBiometria();
+  }
+
+  Future<void> _verificarBiometria() async {
+    final soporta = await BiometricService.puedeAutenticar();
+    final habilitada = await BiometricService.estaHabilitada();
+    final token = await ApiService.obtenerToken();
+    final tieneSesion = token != null && token.isNotEmpty;
+
+    if (mounted) {
+      setState(() {
+        _soportaBiometria = soporta;
+        _biometriaHabilitada = habilitada;
+        _tieneSesionPrevia = tieneSesion;
+      });
+
+      // Si tiene biometría configurada y sesión guardada, ofrecer desbloqueo rápido
+      if (soporta && habilitada && tieneSesion) {
+        _iniciarConBiometria();
+      }
+    }
+  }
+
+  Future<void> _iniciarConBiometria() async {
+    final exito = await BiometricService.autenticar(
+      mensaje: 'Escanea tu huella o rostro para acceder a PassGest',
+    );
+
+    if (exito && mounted) {
+      Navigator.pushReplacementNamed(context, '/inicio');
+    }
+  }
 
   Future<void> _iniciarSesion() async {
     setState(() {
@@ -133,6 +173,19 @@ class _PantallaLoginState extends State<PantallaLogin> {
                       : Text(_requiere2FA ? 'Confirmar Código' : 'Iniciar Sesión'),
                 ),
               ),
+
+              // Botón de Desbloqueo Biométrico rápido
+              if (!_requiere2FA && _soportaBiometria && _biometriaHabilitada && _tieneSesionPrevia) ...[
+                const SizedBox(height: 16),
+                OutlinedButton.icon(
+                  onPressed: _iniciarConBiometria,
+                  icon: const Icon(Icons.fingerprint, size: 24, color: Colors.blue),
+                  label: const Text('Desbloquear con Huella / Face ID'),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+                  ),
+                ),
+              ],
 
               if (_requiere2FA) ...[
                 const SizedBox(height: 12),
