@@ -1,0 +1,50 @@
+# ==============================================================================
+# PASSGEST - REGLAS DE GITIGNORE
+# ==============================================================================
+
+# Dependencias Node.js
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Variables de entorno y secretos (NUNCA subir a Git)
+.env
+.env.local
+.env.*.local
+backend/.env
+frontend-web/.env
+
+# Compilaciones y artefactos de distribución
+dist/
+build/
+out/
+.cache/
+
+# Respaldos y volcados locales
+respaldos/*
+backend/respaldos/*
+!respaldos/README.txt
+!backend/respaldos/README.txt
+
+# Flutter / Dart
+passgest_mobile/.dart_tool/
+passgest_mobile/.flutter-plugins
+passgest_mobile/.flutter-plugins-dependencies
+passgest_mobile/build/
+passgest_mobile/ephemeral/
+passgest_mobile/windows/flutter/ephemeral/
+passgest_mobile/linux/flutter/ephemeral/
+passgest_mobile/.pub-cache/
+passgest_mobile/.pub/
+
+# Editores y entornos
+.vscode/
+.idea/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+.DS_Store
+Thumbs.db

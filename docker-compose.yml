@@ -1,0 +1,38 @@
+version: '3.8'
+
+services:
+  # Base de datos local MongoDB
+  mongodb:
+    image: mongo:7.0
+    container_name: passgest_mongodb
+    restart: always
+    ports:
+      - "27017:27017"
+    volumes:
+      - passgest_data:/data/db
+    environment:
+      - MONGO_INITDB_DATABASE=passgest
+
+  # Servidor API Backend de PassGest
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: passgest_api
+    restart: always
+    ports:
+      - "3001:3001"
+    environment:
+      - PORT=3001
+      - MONGODB_URI=mongodb://mongodb:27017/passgest
+      - JWT_SECRET=94C65F39C8FEC39A6BF2F8ABF466BA43FD0312966FD5B9910E109880F9D86D59
+      - ENCRYPTION_KEY=hGINAXP7xQw5pi63tlcLCeOD90yukZ8T
+      - ADMIN_EMAIL=admin@passgest.local
+      - ADMIN_PASSWORD=AdminPassGest2026!
+      - ADMIN_NOMBRE=Administrador
+    depends_on:
+      - mongodb
+
+volumes:
+  passgest_data:
+    driver: local

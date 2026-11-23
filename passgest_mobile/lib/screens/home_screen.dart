@@ -1,0 +1,317 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import '../services/api_service.dart';
+import 'formulario_agregar.dart';
+
+class HomeScreen extends StatefulWidget {
+  const HomeScreen({super.key});
+
+  @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  List<dynamic> _contrasenas = [];
+  bool _cargando = true;
+  String _filtro = '';
+  final Map<String, bool> _visibles = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _cargarContrasenas();
+  }
+
+  Future<void> _cargarContrasenas() async {
+    setState(() => _cargando = true);
+    try {
+      final lista = await ApiService.obtenerMisContrasenas();
+      setState(() => _contrasenas = lista);
+    } catch (e) {
+      _mostrarMensaje('Error al cargar contraseñas: $e');
+    } finally {
+      setState(() => _cargando = false);
+    }
+  }
+
+  void _abrirFormulario({Map<String, dynamic>? item}) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => FormularioAgregar(itemExistente: item),
+      ),
+    ).then((recargar) {
+      if (recargar == true) {
+        _cargarContrasenas();
+      }
+    });
+  }
+
+  Future<void> _eliminarContrasena(String id, String servicio) async {
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Eliminar Contraseña'),
+        content: Text('¿Seguro que deseas eliminar la cuenta de "$servicio"?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            child: const Text('Eliminar', style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmar != true) return;
+
+    final exito = await ApiService.eliminarContrasena(id);
+    if (exito) {
+      _mostrarMensaje('✅ Cuenta de "$servicio" eliminada');
+      _cargarContrasenas();
+    } else {
+      _mostrarMensaje('❌ No se pudo eliminar la contraseña');
+    }
+  }
+
+  void _copiarAlPortapapeles(String texto, String nombreCampo) {
+    Clipboard.setData(ClipboardData(text: texto));
+    _mostrarMensaje('📋 $nombreCampo copiada al portapapeles');
+  }
+
+  Future<void> _cerrarSesion() async {
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Cerrar sesión'),
+        content: const Text('¿Seguro que deseas salir de PassGest?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancelar'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Salir', style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmar != true) return;
+
+    await ApiService.cerrarSesion();
+    if (mounted) {
+      Navigator.pushReplacementNamed(context, '/login');
+    }
+  }
+
+  void _mostrarMensaje(String texto) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(texto), duration: const Duration(seconds: 2)),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final usuario = ApiService.usuarioActual;
+    final esAdmin = usuario?['rol'] == 'admin';
+
+    final listaFiltrada = _contrasenas.where((item) {
+      final query = _filtro.toLowerCase();
+      final servicio = (item['servicio'] ?? item['nombre'] ?? '').toString().toLowerCase();
+      final cuenta = (item['usuario'] ?? item['correo'] ?? '').toString().toLowerCase();
+      final categoria = (item['categoria'] ?? '').toString().toLowerCase();
+      return servicio.contains(query) || cuenta.contains(query) || categoria.contains(query);
+    }).toList();
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('🔐 PassGest Vault'),
+        backgroundColor: Colors.blue[800],
+        foregroundColor: Colors.white,
+        actions: [
+          if (esAdmin)
+            IconButton(
+              icon: const Icon(Icons.admin_panel_settings),
+              tooltip: 'Panel de Administrador',
+              onPressed: () => Navigator.pushNamed(context, '/admin'),
+            ),
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            tooltip: 'Sincronizar',
+            onPressed: _cargarContrasenas,
+          ),
+          IconButton(
+            icon: const Icon(Icons.logout),
+            tooltip: 'Cerrar Sesión',
+            onPressed: _cerrarSesion,
+          ),
+        ],
+      ),
+      body: Column(
+        children: [
+          // Barra de búsqueda
+          Padding(
+            padding: const EdgeInsets.all(12),
+            child: TextField(
+              decoration: InputDecoration(
+                hintText: 'Buscar servicio, correo o categoría...',
+                prefixIcon: const Icon(Icons.search),
+                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              ),
+              onChanged: (val) => setState(() => _filtro = val),
+            ),
+          ),
+
+          // Listado de contraseñas
+          Expanded(
+            child: _cargando
+                ? const Center(child: CircularProgressIndicator())
+                : listaFiltrada.isEmpty
+                    ? Center(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Icon(Icons.lock_outline, size: 70, color: Colors.grey[400]),
+                            const SizedBox(height: 14),
+                            Text(
+                              _filtro.isEmpty
+                                  ? 'No tienes contraseñas guardadas'
+                                  : 'No se encontraron resultados',
+                              style: TextStyle(fontSize: 16, color: Colors.grey[600]),
+                            ),
+                          ],
+                        ),
+                      )
+                    : RefreshIndicator(
+                        onRefresh: _cargarContrasenas,
+                        child: ListView.builder(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                          itemCount: listaFiltrada.length,
+                          itemBuilder: (context, index) {
+                            final item = listaFiltrada[index];
+                            final id = (item['_id'] ?? index).toString();
+                            final servicio = item['servicio'] ?? item['nombre'] ?? 'Sin nombre';
+                            final cuenta = item['usuario'] ?? item['correo'] ?? '';
+                            final contrasena = item['contrasena'] ?? '';
+                            final notas = item['notas'] ?? '';
+                            final categoria = item['categoria'] ?? 'General';
+                            final visible = _visibles[id] ?? false;
+
+                            return Card(
+                              margin: const EdgeInsets.only(bottom: 10),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                              elevation: 2,
+                              child: Padding(
+                                padding: const EdgeInsets.all(12),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Row(
+                                          children: [
+                                            const Icon(Icons.vpn_key, color: Colors.blue),
+                                            const SizedBox(width: 8),
+                                            Text(
+                                              servicio,
+                                              style: const TextStyle(
+                                                fontSize: 17,
+                                                fontWeight: FontWeight.bold,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                        Chip(
+                                          label: Text(
+                                            categoria,
+                                            style: const TextStyle(fontSize: 11, color: Colors.indigo),
+                                          ),
+                                          backgroundColor: Colors.indigo[50],
+                                          padding: EdgeInsets.zero,
+                                          visualDensity: VisualDensity.compact,
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Text('Usuario: $cuenta', style: const TextStyle(color: Colors.black87)),
+                                    const SizedBox(height: 6),
+                                    Row(
+                                      children: [
+                                        const Text('Contraseña: ', style: TextStyle(color: Colors.black54)),
+                                        Expanded(
+                                          child: Text(
+                                            visible ? contrasena : '••••••••••••',
+                                            style: TextStyle(
+                                              fontFamily: visible ? 'monospace' : null,
+                                              fontWeight: FontWeight.w600,
+                                            ),
+                                          ),
+                                        ),
+                                        IconButton(
+                                          icon: Icon(
+                                            visible ? Icons.visibility_off : Icons.visibility,
+                                            size: 20,
+                                          ),
+                                          onPressed: () => setState(() => _visibles[id] = !visible),
+                                          tooltip: visible ? 'Ocultar' : 'Mostrar',
+                                        ),
+                                        IconButton(
+                                          icon: const Icon(Icons.copy, size: 20, color: Colors.green),
+                                          onPressed: () => _copiarAlPortapapeles(contrasena, 'Contraseña'),
+                                          tooltip: 'Copiar contraseña',
+                                        ),
+                                      ],
+                                    ),
+                                    if (notas.isNotEmpty) ...[
+                                      const SizedBox(height: 4),
+                                      Text(
+                                        'Notas: $notas',
+                                        style: TextStyle(fontSize: 12, color: Colors.grey[600], fontStyle: FontStyle.italic),
+                                      ),
+                                    ],
+                                    const Divider(),
+                                    Row(
+                                      mainAxisAlignment: MainAxisAlignment.end,
+                                      children: [
+                                        TextButton.icon(
+                                          icon: const Icon(Icons.edit, size: 16),
+                                          label: const Text('Editar'),
+                                          onPressed: () => _abrirFormulario(item: item),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        TextButton.icon(
+                                          icon: const Icon(Icons.delete, size: 16, color: Colors.red),
+                                          label: const Text('Eliminar', style: TextStyle(color: Colors.red)),
+                                          onPressed: () => _eliminarContrasena(id, servicio),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+          ),
+        ],
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => _abrirFormulario(),
+        backgroundColor: Colors.blue[800],
+        foregroundColor: Colors.white,
+        icon: const Icon(Icons.add),
+        label: const Text('Agregar'),
+      ),
+    );
+  }
+}

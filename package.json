@@ -1,0 +1,24 @@
+{
+  "name": "passgest-workspace",
+  "version": "1.0.0",
+  "description": "Gestor de contraseñas multiplataforma seguro (Web, Móvil, Escritorio) con cifrado AES-256-GCM",
+  "private": true,
+  "scripts": {
+    "start:backend": "cd backend && npm start",
+    "dev:backend": "cd backend && npm run dev",
+    "start:web": "cd frontend-web && npm start",
+    "build:web": "cd frontend-web && npm run build",
+    "docker:up": "docker compose up -d",
+    "docker:down": "docker compose down"
+  },
+  "keywords": [
+    "password-manager",
+    "aes-256-gcm",
+    "express",
+    "react",
+    "flutter",
+    "mongodb"
+  ],
+  "author": "PassGest Team",
+  "license": "MIT"
+}
