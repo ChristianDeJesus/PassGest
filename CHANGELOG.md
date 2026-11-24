@@ -5,6 +5,16 @@ El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1
 
 ---
 
+## [1.2.0] - 2026-11-23
+
+### 🚀 Agregado
+- **Sincronización en Tiempo Real (SSE):** Servicio nativo `syncService.js` y canal `/api/sync/stream` para que los cambios en Web o Móvil se propaguen instantáneamente a todas las sesiones activas del usuario sin recargar.
+- **Desbloqueo Biométrico en Móvil:** Soporte completo en Flutter mediante `local_auth` con selector de activación en cuenta y botón de acceso rápido con Huella Dactilar / Face ID.
+- **Autenticación en Dos Pasos (2FA TOTP):** Generación de código QR para Google Authenticator / Authy con verificación dinámica en inicio de sesión.
+- **Auditoría de Salud de Bóveda:** Detección de contraseñas débiles y reutilizadas con cálculo de puntuación de seguridad en `/api/passwords/salud`.
+
+---
+
 ## [1.0.0] - 2026-11-23
 
 ### 🚀 Agregado

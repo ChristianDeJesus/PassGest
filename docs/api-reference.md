@@ -226,3 +226,57 @@ Authorization: Bearer <token_jwt>
     ]
   }
   ```
+
+---
+
+## 4. Sincronización en Tiempo Real (`/api/sync`)
+
+### 4.1 Canal de Eventos Server-Sent Events (SSE)
+- **Método:** `GET`
+- **Ruta:** `/api/sync/stream`
+- **Autenticación:** Encabezado `Authorization: Bearer <token>` o parámetro de consulta `?token=<token>`.
+- **Formato de Transmisión:** `text/event-stream`
+- **Eventos Emitidos:**
+  - **Conexión Inicial:**
+    ```text
+    data: {"tipo":"conectado","mensaje":"Sincronización en tiempo real activa"}
+    ```
+  - **Latido (Keep-Alive):** Cada 25 segundos para mantener activo el túnel:
+    ```text
+    : keep-alive
+    ```
+  - **Notificación de Cambio en Bóveda:**
+    ```text
+    data: {"accion":"crear|actualizar|eliminar","id":"...","servicio":"...","timestamp":"..."}
+    ```
+- **Clientes Compatibles:** Web (`EventSource` nativo) y Flutter (`http.Request` + streaming).
+
+---
+
+## 5. Perfil de Usuario y 2FA (`/api/auth`)
+
+### 5.1 Consultar Perfil de la Cuenta
+- **Método:** `GET`
+- **Ruta:** `/api/auth/perfil`
+- **Respuesta:** `{ ok: true, usuario: { nombre, correo, rol, mfaHabilitado, totalContrasenas } }`
+
+### 5.2 Cambiar Contraseña Maestra
+- **Método:** `PUT`
+- **Ruta:** `/api/auth/cambiar-contrasena`
+- **Cuerpo:** `{ "contrasenaActual": "...", "contrasenaNueva": "..." }`
+
+### 5.3 Generar Código QR para 2FA
+- **Método:** `POST`
+- **Ruta:** `/api/auth/2fa/generar`
+- **Respuesta:** `{ ok: true, qrDataUrl: "data:image/png;base64...", secretoTemporal: "..." }`
+
+### 5.4 Confirmar y Activar 2FA
+- **Método:** `POST`
+- **Ruta:** `/api/auth/2fa/activar`
+- **Cuerpo:** `{ "token2FA": "123456", "secretoTemporal": "..." }`
+
+### 5.5 Desactivar 2FA
+- **Método:** `POST`
+- **Ruta:** `/api/auth/2fa/desactivar`
+- **Cuerpo:** `{ "contrasena": "MiPasswordMaestra" }`
+

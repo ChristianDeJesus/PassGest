@@ -1,3 +1,6 @@
+import 'dart:async';
+import 'dart:convert';
+import 'package:http/http.dart' as http;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../services/api_service.dart';
@@ -14,13 +17,60 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   List<dynamic> _contrasenas = [];
   bool _cargando = true;
+  bool _enVivo = false;
   String _filtro = '';
   final Map<String, bool> _visibles = {};
+  StreamSubscription? _syncSub;
 
   @override
   void initState() {
     super.initState();
     _cargarContrasenas();
+    _iniciarSincronizacionTiempoReal();
+  }
+
+  @override
+  void dispose() {
+    _syncSub?.cancel();
+    super.dispose();
+  }
+
+  void _iniciarSincronizacionTiempoReal() async {
+    final token = await ApiService.obtenerToken();
+    if (token == null) return;
+
+    try {
+      final client = http.Client();
+      final request = http.Request('GET', Uri.parse('$baseUrl/sync/stream?token=$token'));
+      request.headers['Accept'] = 'text/event-stream';
+
+      final response = await client.send(request);
+      if (response.statusCode == 200) {
+        if (mounted) setState(() => _enVivo = true);
+
+        _syncSub = response.stream
+            .transform(utf8.decoder)
+            .transform(const LineSplitter())
+            .listen((line) {
+              if (line.startsWith('data:')) {
+                final jsonStr = line.replaceFirst('data:', '').trim();
+                try {
+                  final data = jsonDecode(jsonStr);
+                  if (data['accion'] != null) {
+                    _cargarContrasenas();
+                    _mostrarMensaje('⚡ Bóveda sincronizada en tiempo real');
+                  }
+                } catch (_) {}
+              }
+            }, onDone: () {
+              if (mounted) setState(() => _enVivo = false);
+            }, onError: (_) {
+              if (mounted) setState(() => _enVivo = false);
+            });
+      }
+    } catch (_) {
+      if (mounted) setState(() => _enVivo = false);
+    }
   }
 
   Future<void> _cargarContrasenas() async {
@@ -222,7 +272,27 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('🔐 PassGest Vault'),
+        title: Row(
+          children: [
+            const Text('🔐 PassGest'),
+            const SizedBox(width: 8),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              decoration: BoxDecoration(
+                color: _enVivo ? Colors.green[100] : Colors.blue[900],
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                _enVivo ? '⚡ En vivo' : 'Conectando...',
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.bold,
+                  color: _enVivo ? Colors.green[900] : Colors.white70,
+                ),
+              ),
+            ),
+          ],
+        ),
         backgroundColor: Colors.blue[800],
         foregroundColor: Colors.white,
         actions: [

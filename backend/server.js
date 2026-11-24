@@ -7,6 +7,7 @@ const Usuario = require('./models/Usuario');
 const rutasAuth = require('./routes/auth');
 const rutasPasswords = require('./routes/passwords');
 const rutasAdmin = require('./routes/admin');
+const rutasSync = require('./routes/sync');
 const { rateLimitAuth } = require('./middleware/rateLimit');
 
 const app = express();
@@ -25,6 +26,7 @@ app.get('/api/health', (req, res) => {
 app.use('/api/auth', rateLimitAuth, rutasAuth);
 app.use('/api/passwords', rutasPasswords);
 app.use('/api/admin', rutasAdmin);
+app.use('/api/sync', rutasSync);
 
 // Manejador global de errores
 app.use((err, req, res, next) => {

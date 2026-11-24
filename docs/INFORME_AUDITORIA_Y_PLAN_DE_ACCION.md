@@ -106,41 +106,34 @@ flowchart LR
 
 ---
 
-### 🔹 Fase 1: Arquitectura de Conocimiento Cero (Zero-Knowledge) y Biometría Móvil
-* **Objetivo:** Garantizar que ni siquiera el servidor pueda descifrar los secretos de los usuarios.
-* **Acciones:**
-  1. **Derivación de Clave en el Cliente (Client-Side Encryption):**
-     - Utilizar **PBKDF2** o **Argon2id** en React y Flutter para derivar la clave criptográfica localmente a partir de la contraseña maestra del usuario.
-     - El cliente envía la contraseña ya cifrada; el servidor actúa como un almacén ciego de bloques cifrados (*Zero-Knowledge Vault*).
-  2. **Biometría en la App Móvil:**
-     - Integrar el paquete Flutter `local_auth` para permitir desbloqueo biométrico rápido (Huella Dactilar o Face ID) sin requerir escribir la contraseña maestra en cada apertura.
+### 🔹 Fase 1: Perfil de Cuenta Única, Auditoría y Biometría Móvil ✅ [IMPLEMENTADA]
+* **Estado:** Completada en v1.2.0.
+* **Logros:**
+  1. Perfil completo en Web y Móvil con estadísticas de bóveda y cambio de contraseña maestra con bcrypt.
+  2. Desbloqueo biométrico con Huella Dactilar y Face ID (`local_auth`) en Flutter con selector de activación.
+  3. Cálculo de puntuación de salud de bóveda (detección de contraseñas débiles y duplicadas).
 
 ---
 
-### 🔹 Fase 2: Autenticación de Doble Factor (2FA / MFA con TOTP)
-* **Objetivo:** Blindar el acceso contra robo de credenciales maestras.
-* **Acciones:**
-  1. **Generación de Secretos TOTP:**
-     - Aprovechar las dependencias ya instaladas en el backend (`speakeasy` y `qrcode`).
-     - Al activar 2FA, generar un código QR escaneable por aplicaciones como **Google Authenticator**, **Microsoft Authenticator** o **Authy**.
-  2. **Verificación en Login:**
-     - Si el usuario tiene 2FA activo, exigir un código de 6 dígitos con ventana de tiempo de 30 segundos antes de emitir el token JWT.
-  3. **Códigos de Respaldo:**
-     - Generar 8 códigos de recuperación de un solo uso en caso de pérdida del dispositivo móvil.
+### 🔹 Fase 2: Autenticación de Doble Factor (2FA / MFA con TOTP) ✅ [IMPLEMENTADA]
+* **Estado:** Completada en v1.2.0.
+* **Logros:**
+  1. Generación de secretos TOTP y código QR escaneable con Google Authenticator / Authy (`speakeasy` + `qrcode`).
+  2. Verificación de código dinámico de 6 dígitos con ventana de tiempo de 30 segundos.
+  3. Interfaz de activación/desactivación en Web y validación en Login tanto en Web como en Móvil.
 
 ---
 
-### 🔹 Fase 3: Sincronización en Tiempo Real (WebSockets / SSE)
-* **Objetivo:** Experiencia multi-dispositivo instantánea sin necesidad de recargar manualmente.
-* **Acciones:**
-  1. **Implementar Server-Sent Events (SSE) o Socket.io:**
-     - Cuando el usuario agregue, edite o elimine una contraseña en la Web, emitir un evento con el identificador del usuario.
-  2. **Actualización Automática:**
-     - La app móvil o la sesión de escritorio escuchan el evento y refrescan el listado de inmediato.
+### 🔹 Fase 3: Sincronización en Tiempo Real (Server-Sent Events) ✅ [IMPLEMENTADA]
+* **Estado:** Completada en v1.2.0.
+* **Logros:**
+  1. Canal SSE nativo en `/api/sync/stream` con latido keep-alive cada 25s.
+  2. Notificación instantánea automática tras crear, actualizar o eliminar registros.
+  3. Clientes Web (`EventSource`) y Móvil (`http.Request` stream) actualizan la bóveda en vivo sin recargar la página.
 
 ---
 
-### 🔹 Fase 4: Extensión para Navegadores Web (Chrome / Firefox / Edge)
+### 🔹 Fase 4: Extensión para Navegadores Web (Chrome / Firefox / Edge) ⏳ [SIGUIENTE PASO]
 * **Objetivo:** Autocompletado (Autofill) nativo en formularios web de inicio de sesión.
 * **Acciones:**
   1. **Estructura Manifest V3:**

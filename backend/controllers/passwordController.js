@@ -1,6 +1,7 @@
 const Contrasena = require('../models/Contrasena');
 const { cifrar, descifrar } = require('../services/encryptionService');
 const { generarContrasena } = require('../services/generadorServicio');
+const { notificarCambio } = require('../services/syncService');
 
 /**
  * Crear nueva contraseña asociada al usuario autenticado
@@ -31,6 +32,9 @@ const crear = async (req, res) => {
     });
 
     await nueva.save();
+
+    // Notificar a todos los dispositivos del usuario en tiempo real
+    notificarCambio(req.usuarioId, { accion: 'crear', id: nueva._id, servicio: nueva.servicio });
 
     res.status(201).json({
       ok: true,
@@ -134,6 +138,9 @@ const actualizar = async (req, res) => {
       return res.status(404).json({ ok: false, error: 'Contraseña no encontrada o no autorizada' });
     }
 
+    // Notificar cambio en tiempo real
+    notificarCambio(req.usuarioId, { accion: 'actualizar', id: item._id, servicio: item.servicio });
+
     res.json({
       ok: true,
       mensaje: 'Contraseña actualizada correctamente',
@@ -165,6 +172,9 @@ const eliminar = async (req, res) => {
     if (!item) {
       return res.status(404).json({ ok: false, error: 'Contraseña no encontrada o no autorizada' });
     }
+
+    // Notificar eliminación en tiempo real
+    notificarCambio(req.usuarioId, { accion: 'eliminar', id: req.params.id });
 
     res.json({ ok: true, mensaje: 'Contraseña eliminada correctamente' });
   } catch (err) {

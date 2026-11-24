@@ -40,6 +40,30 @@ export default function Gestor() {
   useEffect(() => {
     cargarDatos();
     cargarSalud();
+
+    // Sincronización en tiempo real mediante Server-Sent Events (SSE)
+    const token = localStorage.getItem('passgest_token');
+    let sse = null;
+
+    if (token) {
+      const apiBase = process.env.REACT_APP_API_URL || 'http://localhost:3001/api';
+      sse = new EventSource(`${apiBase}/sync/stream?token=${token}`);
+
+      sse.onmessage = (e) => {
+        try {
+          const data = JSON.parse(e.data);
+          if (data.accion) {
+            // Actualización instantánea automática en segundo plano
+            cargarDatos();
+            cargarSalud();
+          }
+        } catch (_) {}
+      };
+    }
+
+    return () => {
+      if (sse) sse.close();
+    };
   }, []);
 
   const mostrarAlerta = (texto, tipo = 'success') => {
@@ -227,7 +251,10 @@ export default function Gestor() {
       {/* Barra superior */}
       <header style={styles.topBar}>
         <div>
-          <h2 style={{ margin: 0, color: '#1e293b' }}>🔐 PassGest</h2>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <h2 style={{ margin: 0, color: '#1e293b' }}>🔐 PassGest</h2>
+            <span style={styles.badgeSync} title="Sincronización en tiempo real activa">⚡ En vivo</span>
+          </div>
           <span style={{ fontSize: '13px', color: '#64748b' }}>
             Bóveda de <strong>{usuarioSesion.nombre || 'Usuario'}</strong> ({usuarioSesion.correo})
             {usuarioSesion.rol === 'admin' && <span style={styles.badgeAdmin}>Admin</span>}
@@ -524,6 +551,7 @@ export default function Gestor() {
 const styles = {
   contenedor: { maxWidth: 900, margin: '0 auto', padding: '20px', fontFamily: 'system-ui, -apple-system, sans-serif' },
   topBar: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', background: '#ffffff', padding: '16px 20px', borderRadius: '10px', marginBottom: '14px', boxShadow: '0 2px 8px rgba(0,0,0,0.06)' },
+  badgeSync: { background: '#dcfce7', color: '#15803d', padding: '2px 8px', borderRadius: '10px', fontSize: '11px', fontWeight: 'bold', display: 'inline-flex', alignItems: 'center' },
   badgeAdmin: { marginLeft: 8, background: '#dc2626', color: '#fff', padding: '2px 8px', borderRadius: '12px', fontSize: '11px', fontWeight: 'bold' },
   btnPerfil: { padding: '8px 14px', background: '#e0e7ff', color: '#3730a3', border: '1px solid #c7d2fe', borderRadius: '6px', cursor: 'pointer', fontWeight: '600' },
   btnSalir: { padding: '8px 14px', background: '#f1f5f9', color: '#475569', border: '1px solid #cbd5e1', borderRadius: '6px', cursor: 'pointer', fontWeight: '600' },
