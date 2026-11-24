@@ -5,15 +5,39 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'local_storage.dart';
 
-// 🔧 URL automática según plataforma
+// 🔧 URL configurable con soporte para red local, emulador y túnel remoto
+String _urlConfigurada = '';
+
 String get baseUrl {
-  if (Platform.isAndroid) return 'http://10.0.2.2:3001/api';
+  if (_urlConfigurada.isNotEmpty) return _urlConfigurada;
+  // Por defecto en Android físico apunta a la IP local de la PC; en emulador 10.0.2.2
+  if (Platform.isAndroid) return 'http://192.168.1.80:3001/api';
   return 'http://localhost:3001/api'; // Windows / macOS / Linux / iOS
 }
 
 class ApiService {
   static const _almacen = FlutterSecureStorage();
   static Map<String, dynamic>? _usuario;
+
+  // ─── Inicializar y gestionar URL del servidor ───
+  static Future<void> inicializarUrl() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final guardada = prefs.getString('servidor_url');
+      if (guardada != null && guardada.trim().isNotEmpty) {
+        _urlConfigurada = guardada.trim();
+      }
+    } catch (_) {}
+  }
+
+  static Future<void> cambiarUrlServidor(String nuevaUrl) async {
+    final prefs = await SharedPreferences.getInstance();
+    final urlLimpia = nuevaUrl.trim().replaceAll(RegExp(r'/+$'), '');
+    await prefs.setString('servidor_url', urlLimpia);
+    _urlConfigurada = urlLimpia;
+  }
+
+  static String get urlServidorActual => baseUrl;
 
   // ─── Almacenar sesión con token e identificación del usuario ───
   static Future<void> guardarSesion(Map<String, dynamic> datos) async {

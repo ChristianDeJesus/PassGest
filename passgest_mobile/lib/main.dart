@@ -4,9 +4,11 @@ import 'screens/home_screen.dart';
 import 'screens/formulario_agregar.dart';
 import 'screens/registro_screen.dart';
 import 'screens/admin_panel_screen.dart';
+import 'services/api_service.dart';
 
-void main() {
+void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await ApiService.inicializarUrl();
   runApp(const MyApp());
 }
 
