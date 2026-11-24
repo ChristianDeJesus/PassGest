@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PassGest</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      width: 360px;
+      min-height: 200px;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+      font-size: 14px;
+      color: #0f172a;
+      background: #f8fafc;
+    }
+
+    /* ── Header ─────────────────────────── */
+    .header {
+      background: linear-gradient(135deg, #1e40af, #2563eb);
+      color: white;
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .header-left { display: flex; align-items: center; gap: 10px; }
+    .header-left h1 { font-size: 16px; font-weight: 700; }
+    .header-left p { font-size: 11px; opacity: 0.8; margin-top: 1px; }
+    .badge-vivo {
+      background: rgba(255,255,255,0.2);
+      padding: 2px 8px;
+      border-radius: 20px;
+      font-size: 10px;
+      font-weight: 600;
+    }
+    .btn-icon {
+      background: none; border: none; color: white;
+      cursor: pointer; padding: 4px; border-radius: 4px;
+      display: flex; align-items: center; opacity: 0.8;
+      transition: opacity 0.15s;
+    }
+    .btn-icon:hover { opacity: 1; background: rgba(255,255,255,0.15); }
+
+    /* ── Pantalla de Login ───────────────── */
+    #pantalla-login {
+      padding: 20px 16px;
+    }
+    .login-titulo {
+      text-align: center;
+      margin-bottom: 16px;
+      color: #475569;
+      font-size: 13px;
+    }
+    .input-group {
+      margin-bottom: 10px;
+    }
+    .input-group label {
+      display: block;
+      font-size: 11px;
+      font-weight: 600;
+      color: #64748b;
+      margin-bottom: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+    .input-group input {
+      width: 100%;
+      padding: 9px 12px;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      font-size: 14px;
+      outline: none;
+      background: white;
+      transition: border-color 0.15s;
+    }
+    .input-group input:focus { border-color: #2563eb; }
+
+    /* ── Pantalla principal ──────────────── */
+    #pantalla-principal { display: none; }
+
+    .seccion-sitio {
+      background: white;
+      border-bottom: 1px solid #e2e8f0;
+      padding: 10px 14px;
+    }
+    .sitio-label {
+      font-size: 11px;
+      color: #94a3b8;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 2px;
+    }
+    .sitio-nombre {
+      font-size: 13px;
+      font-weight: 600;
+      color: #1e293b;
+    }
+
+    .busqueda-container {
+      padding: 10px 12px;
+      background: white;
+      border-bottom: 1px solid #e2e8f0;
+    }
+    .busqueda-container input {
+      width: 100%;
+      padding: 7px 12px 7px 32px;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      font-size: 13px;
+      outline: none;
+      background: #f8fafc url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='%2394a3b8'%3E%3Cpath d='M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z'/%3E%3C/svg%3E") no-repeat 10px center;
+    }
+    .busqueda-container input:focus { border-color: #2563eb; }
+
+    .lista-credenciales {
+      max-height: 300px;
+      overflow-y: auto;
+      background: white;
+    }
+
+    .credencial-item {
+      display: flex;
+      align-items: center;
+      padding: 10px 14px;
+      border-bottom: 1px solid #f1f5f9;
+      cursor: pointer;
+      transition: background 0.1s;
+    }
+    .credencial-item:hover { background: #f8fafc; }
+    .credencial-icono {
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #dbeafe, #bfdbfe);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      margin-right: 12px;
+      flex-shrink: 0;
+    }
+    .credencial-info { flex: 1; min-width: 0; }
+    .credencial-servicio {
+      font-weight: 600;
+      font-size: 13px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .credencial-usuario {
+      font-size: 11px;
+      color: #64748b;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .credencial-acciones {
+      display: flex;
+      gap: 4px;
+      margin-left: 8px;
+    }
+    .btn-accion {
+      background: none;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      padding: 4px 7px;
+      cursor: pointer;
+      font-size: 13px;
+      transition: all 0.15s;
+      color: #475569;
+    }
+    .btn-accion:hover {
+      background: #2563eb;
+      border-color: #2563eb;
+      color: white;
+    }
+
+    .estado-vacio {
+      text-align: center;
+      padding: 30px 20px;
+      color: #94a3b8;
+      font-size: 13px;
+    }
+    .estado-vacio .emoji { font-size: 32px; display: block; margin-bottom: 8px; }
+
+    /* ── Footer toolbar ──────────────────── */
+    .toolbar {
+      background: white;
+      border-top: 1px solid #e2e8f0;
+      padding: 8px 12px;
+      display: flex;
+      gap: 6px;
+      align-items: center;
+    }
+    .btn { 
+      flex: 1;
+      padding: 8px 10px;
+      border: none;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: all 0.15s;
+    }
+    .btn-primary { background: #2563eb; color: white; }
+    .btn-primary:hover { background: #1d4ed8; }
+    .btn-secondary { background: #f1f5f9; color: #475569; border: 1px solid #e2e8f0; }
+    .btn-secondary:hover { background: #e2e8f0; }
+    .btn-danger { background: #fee2e2; color: #b91c1c; border: 1px solid #fecaca; }
+    .btn-danger:hover { background: #fecaca; }
+    .btn-success { background: #dcfce7; color: #15803d; border: 1px solid #bbf7d0; }
+    .btn-success:hover { background: #bbf7d0; }
+
+    /* ── Panel configuración ─────────────── */
+    #pantalla-config { display: none; padding: 16px; }
+    #pantalla-config h2 { font-size: 14px; margin-bottom: 14px; color: #1e293b; }
+
+    /* ── Panel generador ─────────────────── */
+    #pantalla-generador { display: none; padding: 16px; }
+    .pass-generada {
+      font-family: 'Courier New', monospace;
+      font-size: 13px;
+      background: #f1f5f9;
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid #e2e8f0;
+      word-break: break-all;
+      margin-bottom: 10px;
+      min-height: 42px;
+    }
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+    .slider-row label { font-size: 12px; color: #64748b; white-space: nowrap; }
+    .slider-row input[type=range] { flex: 1; }
+    .slider-row span { font-size: 12px; font-weight: 700; color: #2563eb; min-width: 24px; }
+
+    /* ── Alertas ─────────────────────────── */
+    .alerta {
+      margin: 8px 12px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 500;
+    }
+    .alerta-error { background: #fee2e2; color: #991b1b; border: 1px solid #fecaca; }
+    .alerta-ok { background: #dcfce7; color: #15803d; border: 1px solid #bbf7d0; }
+
+    .spinner {
+      border: 2px solid #e2e8f0;
+      border-top-color: #2563eb;
+      border-radius: 50%;
+      width: 16px;
+      height: 16px;
+      animation: spin 0.6s linear infinite;
+      display: inline-block;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+  </style>
+</head>
+<body>
+
+<!-- ══ HEADER ══════════════════════════════════════════════════════════════ -->
+<div class="header">
+  <div class="header-left">
+    <div>
+      <h1>🔐 PassGest</h1>
+      <p id="header-subtitulo">Bóveda Segura de Contraseñas</p>
+    </div>
+  </div>
+  <div style="display:flex;gap:6px;align-items:center;">
+    <span class="badge-vivo" id="badge-estado" style="display:none">⚡ En vivo</span>
+    <button class="btn-icon" id="btn-generador" title="Generador de Contraseñas">🎲</button>
+    <button class="btn-icon" id="btn-config" title="Configuración">⚙️</button>
+  </div>
+</div>
+
+<!-- ══ ALERTAS ══════════════════════════════════════════════════════════════ -->
+<div id="alerta-container"></div>
+
+<!-- ══ PANTALLA: LOGIN ══════════════════════════════════════════════════════ -->
+<div id="pantalla-login">
+  <p class="login-titulo">Inicia sesión para acceder a tu bóveda</p>
+  <div class="input-group">
+    <label>Correo</label>
+    <input type="email" id="login-correo" placeholder="tu@correo.com" autocomplete="email">
+  </div>
+  <div class="input-group">
+    <label>Contraseña Maestra</label>
+    <input type="password" id="login-pass" placeholder="••••••••" autocomplete="current-password">
+  </div>
+  <div class="input-group" id="grupo-2fa" style="display:none;">
+    <label>Código 2FA (6 dígitos)</label>
+    <input type="text" id="login-2fa" placeholder="123456" maxlength="6" inputmode="numeric">
+  </div>
+  <button class="btn btn-primary" id="btn-login" style="width:100%;margin-top:6px;">
+    Entrar a PassGest
+  </button>
+</div>
+
+<!-- ══ PANTALLA: BÓVEDA PRINCIPAL ══════════════════════════════════════════ -->
+<div id="pantalla-principal">
+
+  <div class="seccion-sitio">
+    <div class="sitio-label">Sitio actual</div>
+    <div class="sitio-nombre" id="sitio-actual">—</div>
+  </div>
+
+  <div class="busqueda-container">
+    <input type="text" id="busqueda-input" placeholder="Buscar contraseñas..." id="busqueda">
+  </div>
+
+  <div class="lista-credenciales" id="lista-credenciales">
+    <div class="estado-vacio">
+      <div class="spinner"></div>
+      <p style="margin-top:10px;">Cargando tu bóveda...</p>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <button class="btn btn-primary" id="btn-agregar">➕ Nueva</button>
+    <button class="btn btn-secondary" id="btn-web">🌐 Abrir Web</button>
+    <button class="btn btn-danger" id="btn-cerrar-sesion">Salir</button>
+  </div>
+</div>
+
+<!-- ══ PANTALLA: GENERADOR ═════════════════════════════════════════════════ -->
+<div id="pantalla-generador">
+  <h2 style="margin-bottom:12px;font-size:14px;">🎲 Generador de Contraseñas</h2>
+  <div class="pass-generada" id="pass-generada">—</div>
+  <div class="slider-row">
+    <label>Longitud:</label>
+    <input type="range" id="longitud-slider" min="8" max="64" value="20">
+    <span id="longitud-valor">20</span>
+  </div>
+  <div style="display:flex;gap:8px;">
+    <button class="btn btn-primary" id="btn-generar-nuevo" style="flex:1;">↻ Generar</button>
+    <button class="btn btn-success" id="btn-copiar-generada" style="flex:1;">📋 Copiar</button>
+  </div>
+  <button class="btn btn-secondary" id="btn-volver-generador" style="margin-top:8px;width:100%;">← Volver</button>
+</div>
+
+<!-- ══ PANTALLA: CONFIGURACIÓN ═════════════════════════════════════════════ -->
+<div id="pantalla-config">
+  <h2>⚙️ Configuración del Servidor</h2>
+  <div class="input-group">
+    <label>URL de la API de PassGest</label>
+    <input type="url" id="config-api-url" placeholder="http://localhost:3001/api">
+  </div>
+  <div style="margin-bottom:12px;display:flex;flex-wrap:wrap;gap:6px;">
+    <button class="btn btn-secondary" onclick="document.getElementById('config-api-url').value='http://localhost:3001/api'" style="font-size:11px;flex:none;">localhost</button>
+    <button class="btn btn-secondary" onclick="document.getElementById('config-api-url').value='http://192.168.1.80:3001/api'" style="font-size:11px;flex:none;">Wi-Fi Casa</button>
+  </div>
+  <button class="btn btn-primary" id="btn-guardar-config" style="width:100%;">💾 Guardar</button>
+  <button class="btn btn-secondary" id="btn-volver-config" style="margin-top:8px;width:100%;">← Volver</button>
+</div>
+
+<script src="popup.js"></script>
+</body>
+</html>
