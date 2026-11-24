@@ -8,7 +8,9 @@ const {
   actualizar,
   eliminar,
   generar,
-  auditarSalud
+  auditarSalud,
+  exportarRespaldo,
+  importarRespaldo
 } = require('../controllers/passwordController');
 
 const router = express.Router();
@@ -18,6 +20,8 @@ router.use(verificarToken);
 
 // Endpoints
 router.get('/salud', auditarSalud);
+router.get('/respaldo/exportar', exportarRespaldo);
+router.post('/respaldo/importar', importarRespaldo);
 router.get('/', obtenerTodas);
 router.post('/', crear);
 router.post('/generar', generar);

@@ -1,4 +1,5 @@
 const Contrasena = require('../models/Contrasena');
+const Usuario = require('../models/Usuario');
 const { cifrar, descifrar } = require('../services/encryptionService');
 const { generarContrasena } = require('../services/generadorServicio');
 const { notificarCambio } = require('../services/syncService');
@@ -258,6 +259,108 @@ const auditarSalud = async (req, res) => {
   }
 };
 
+/**
+ * Exportar respaldo completo de la cuenta del usuario autenticado
+ */
+const exportarRespaldo = async (req, res) => {
+  try {
+    const usuario = await Usuario.findById(req.usuarioId, 'nombre correo');
+    const items = await Contrasena.find({ usuarioId: req.usuarioId }).sort({ servicio: 1 });
+
+    const datosDescifrados = items.map(c => ({
+      servicio: c.servicio,
+      usuario: c.usuario,
+      contrasena: descifrar(c.contrasena),
+      notas: c.notas || '',
+      categoria: c.categoria || 'General',
+      fechaCreacion: c.createdAt
+    }));
+
+    const respaldo = {
+      app: 'PassGest',
+      version: '2.1.0',
+      tipo: 'respaldo_cuenta',
+      fechaExportacion: new Date().toISOString(),
+      cuenta: {
+        nombre: usuario ? usuario.nombre : 'Usuario',
+        correo: usuario ? usuario.correo : ''
+      },
+      total: datosDescifrados.length,
+      boveda: datosDescifrados
+    };
+
+    res.setHeader('Content-Type', 'application/json');
+    res.setHeader('Content-Disposition', `attachment; filename="passgest_backup_${(usuario ? usuario.correo : 'cuenta').replace(/[^a-zA-Z0-9]/g, '_')}_${Date.now()}.json"`);
+    res.json(respaldo);
+  } catch (err) {
+    console.error('Error al exportar respaldo:', err);
+    res.status(500).json({ ok: false, error: 'Error al generar respaldo de la cuenta' });
+  }
+};
+
+/**
+ * Restaurar / Importar respaldo de contraseñas a la cuenta del usuario
+ */
+const importarRespaldo = async (req, res) => {
+  try {
+    const { boveda } = req.body;
+    if (!Array.isArray(boveda) || boveda.length === 0) {
+      return res.status(400).json({ ok: false, error: 'El archivo de respaldo no contiene contraseñas válidas' });
+    }
+
+    let importadas = 0;
+    let actualizadas = 0;
+
+    for (const item of boveda) {
+      const servicio = item.servicio || item.nombre;
+      const usuario = item.usuario || item.correo;
+      const contrasena = item.contrasena;
+
+      if (!servicio || !contrasena) continue;
+
+      const contrasenaCifrada = cifrar(contrasena);
+
+      const existente = await Contrasena.findOne({
+        usuarioId: req.usuarioId,
+        servicio: servicio,
+        usuario: usuario || ''
+      });
+
+      if (existente) {
+        existente.contrasena = contrasenaCifrada;
+        existente.notas = item.notas || existente.notas || '';
+        existente.categoria = item.categoria || existente.categoria || 'General';
+        await existente.save();
+        actualizadas++;
+      } else {
+        const nuevo = new Contrasena({
+          usuarioId: req.usuarioId,
+          servicio,
+          usuario: usuario || '',
+          contrasena: contrasenaCifrada,
+          notas: item.notas || '',
+          categoria: item.categoria || 'General'
+        });
+        await nuevo.save();
+        importadas++;
+      }
+    }
+
+    // Notificar en tiempo real a todas las apps del usuario
+    notificarCambio(req.usuarioId, { accion: 'restaurar', importadas, actualizadas });
+
+    res.json({
+      ok: true,
+      mensaje: `Respaldo restaurado con éxito. ${importadas} creadas, ${actualizadas} actualizadas.`,
+      importadas,
+      actualizadas
+    });
+  } catch (err) {
+    console.error('Error al importar respaldo:', err);
+    res.status(500).json({ ok: false, error: 'Error al procesar el respaldo' });
+  }
+};
+
 module.exports = {
   crear,
   obtenerTodas,
@@ -265,5 +368,7 @@ module.exports = {
   actualizar,
   eliminar,
   generar,
-  auditarSalud
+  auditarSalud,
+  exportarRespaldo,
+  importarRespaldo
 };

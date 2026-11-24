@@ -3,6 +3,7 @@ const express = require('express');
 const { verificarToken } = require('../middleware/auth');
 const Usuario = require('../models/Usuario');
 const Contrasena = require('../models/Contrasena');
+const { descifrar } = require('../services/encryptionService');
 const router = express.Router();
 
 // Middleware: Verificar que sea administrador
@@ -97,6 +98,47 @@ router.get('/usuarios/:id/contrasenas', async (req, res) => {
     }));
 
     res.json({ ok: true, contrasenas: auditoria });
+  } catch (error) {
+    res.status(500).json({ ok: false, error: error.message });
+  }
+});
+
+// 📥 Exportar respaldo administrativo de una cuenta de usuario
+router.get('/usuarios/:id/respaldo', async (req, res) => {
+  try {
+    const usuario = await Usuario.findById(req.params.id);
+    if (!usuario) {
+      return res.status(404).json({ ok: false, error: 'Usuario no encontrado' });
+    }
+
+    const items = await Contrasena.find({ usuarioId: req.params.id }).sort({ servicio: 1 });
+    const boveda = items.map(c => ({
+      servicio: c.servicio,
+      usuario: c.usuario,
+      contrasena: descifrar(c.contrasena),
+      notas: c.notas || '',
+      categoria: c.categoria || 'General',
+      fechaCreacion: c.createdAt
+    }));
+
+    const respaldo = {
+      app: 'PassGest',
+      version: '2.1.0',
+      tipo: 'respaldo_administrativo',
+      fechaExportacion: new Date().toISOString(),
+      cuenta: {
+        id: usuario._id,
+        nombre: usuario.nombre,
+        correo: usuario.correo,
+        rol: usuario.rol
+      },
+      total: boveda.length,
+      boveda
+    };
+
+    res.setHeader('Content-Type', 'application/json');
+    res.setHeader('Content-Disposition', `attachment; filename="admin_backup_${usuario.correo.replace(/[^a-zA-Z0-9]/g, '_')}_${Date.now()}.json"`);
+    res.json(respaldo);
   } catch (error) {
     res.status(500).json({ ok: false, error: error.message });
   }

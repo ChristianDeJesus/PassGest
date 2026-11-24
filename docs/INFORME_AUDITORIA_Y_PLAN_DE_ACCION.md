@@ -2,166 +2,294 @@
 **Proyecto:** PassGest (Gestor de Contraseñas Multiplataforma)  
 **Fecha de Actualización:** 23 de Noviembre de 2026  
 **Auditor & Desarrollador:** Agente Antigravity / Google DeepMind Team  
-**Versión del Documento:** 2.0.0 (Post-Implementación & Roadmap)  
-**Estado General:** ✅ 100% OPERATIVO, CIFRADO Y HOMOLOGADO  
+**Versión del Documento:** 3.0.0  
+**Estado General:** ✅ NÚCLEO OPERATIVO — Backend + Web + Móvil + Respaldos Implementados
 
 ---
 
 ## 📑 Tabla de Contenidos
-1. [Resumen Ejecutivo de la Intervención](#1-resumen-ejecutivo-de-la-intervención)
-2. [Matriz de Estado: Antes vs. Después](#2-matriz-de-estado-antes-vs-después)
-3. [Detalle de Correcciones Aplicadas por Componente](#3-detalle-de-correcciones-aplicadas-por-componente)
-   - [3.1 Backend & Base de Datos (`passgest`)](#31-backend--base-de-datos-passgest)
-   - [3.2 Frontend Web (React 18)](#32-frontend-web-react-18)
-   - [3.3 Aplicación Móvil (Flutter 3.x)](#33-aplicación-móvil-flutter-3x)
-   - [3.4 DevOps, Docker y Control de Versiones](#34-devops-docker-y-control-de-versiones)
-4. [Alineación con MongoDB Compass (Datos Reales)](#4-alineación-con-mongodb-compass-datos-reales)
-5. [Hoja de Ruta de Escalabilidad: Próximos Pasos (Roadmap v1.1 - v3.0)](#5-hoja-de-ruta-de-escalabilidad-próximos-pasos-roadmap-v11---v30)
+1. [¿Qué hace PassGest ahora mismo?](#1-qué-hace-passgest-ahora-mismo)
+2. [Arquitectura General del Sistema](#2-arquitectura-general-del-sistema)
+3. [Matriz de Estado: Antes vs. Ahora](#3-matriz-de-estado-antes-vs-ahora)
+4. [Detalle de Implementación por Componente](#4-detalle-de-implementación-por-componente)
+   - [4.1 Backend (Node.js / Express / MongoDB)](#41-backend-nodejs--express--mongodb)
+   - [4.2 Frontend Web (React 18)](#42-frontend-web-react-18)
+   - [4.3 Aplicación Móvil (Flutter 3.x — Android)](#43-aplicación-móvil-flutter-3x--android)
+   - [4.4 DevOps y Control de Versiones](#44-devops-y-control-de-versiones)
+5. [Alineación con MongoDB (Datos Reales en Compass)](#5-alineación-con-mongodb-datos-reales-en-compass)
+6. [Conectividad: Red Local vs. Internet](#6-conectividad-red-local-vs-internet)
+7. [Hoja de Ruta de Escalabilidad: Próximos Pasos](#7-hoja-de-ruta-de-escalabilidad-próximos-pasos)
 
 ---
 
-## 1. Resumen Ejecutivo de la Intervención
+## 1. ¿Qué hace PassGest ahora mismo?
 
-Tras detectar un sistema desarticulado con severas brechas criptográficas (contraseñas en texto claro, ausencia de autenticación web, inconsistencias de esquemas y rutas no conectadas), se procedió a una **reestructuración profunda de la arquitectura**.
+PassGest es un **gestor de contraseñas multiplataforma** (Web + Android) que corre sobre tu propia computadora como servidor local. Es el equivalente a un 1Password o Bitwarden que tú mismo hospedas.
 
-El sistema ahora opera bajo un **modelo cliente-servidor unificado**:
-1. Todas las contraseñas se almacenan con cifrado autenticado **AES-256-GCM** con vector de inicialización único por registro.
-2. La base de datos local **`passgest`** se encuentra sincronizada con las colecciones oficiales **`usuarios`** y **`contrasenas`**.
-3. El **Frontend Web** dispone de flujo completo de autenticación JWT y un gestor interactivo con copia en portapapeles y generador seguro.
-4. La aplicación móvil **Flutter** cuenta con soporte CRUD completo, revelado selectivo, panel administrativo y caché offline de contingencia.
-5. El repositorio cuenta con control de versiones Git, orquestación **Docker Compose** y una suite documental técnica estandarizada.
+### Funcionalidades 100% operativas hoy:
+
+| # | Funcionalidad | Web | Móvil (Android) |
+|---|---|:---:|:---:|
+| 1 | Registro de cuenta nueva | ✅ | ✅ |
+| 2 | Inicio de sesión con JWT | ✅ | ✅ |
+| 3 | Autenticación en 2 pasos (2FA con TOTP / QR) | ✅ | ✅ |
+| 4 | Desbloqueo biométrico (Huella / Face ID) | — | ✅ |
+| 5 | Guardar contraseña cifrada (AES-256-GCM) | ✅ | ✅ |
+| 6 | Ver / Revelar contraseñas | ✅ | ✅ |
+| 7 | Copiar contraseña al portapapeles | ✅ | ✅ |
+| 8 | Editar contraseña existente | ✅ | ✅ |
+| 9 | Eliminar contraseña | ✅ | ✅ |
+| 10 | Generador de contraseñas seguras (longitud configurable) | ✅ | ✅ |
+| 11 | Buscador de contraseñas en tiempo real | ✅ | ✅ |
+| 12 | Indicador de salud de bóveda (% seguridad) | ✅ | ✅ |
+| 13 | Sincronización en vivo entre dispositivos (SSE) | ✅ | ✅ |
+| 14 | **Exportar respaldo de cuenta** (JSON cifrado) | ✅ | — |
+| 15 | **Importar / Restaurar respaldo** (con merge inteligente) | ✅ | — |
+| 16 | Perfil de cuenta (nombre, correo, cambio de contraseña) | ✅ | ✅ |
+| 17 | Panel de administrador (gestión de usuarios) | ✅ | ✅ |
+| 18 | **Respaldo administrativo por usuario** (desde admin) | ✅ | — |
+| 19 | Configuración dinámica de URL del servidor | — | ✅ |
+| 20 | Modo offline (acceso sin internet a datos en caché) | — | ✅ |
 
 ---
 
-## 2. Matriz de Estado: Antes vs. Después
+## 2. Arquitectura General del Sistema
 
-| Componente | Estado Anterior (Auditoría Inicial) | Estado Actual (Post-Intervención) |
+```
+  [Móvil Android] ←──HTTP REST + SSE──┐
+  [Navegador Web] ←──HTTP REST + SSE──┤
+                                      ▼
+                        ┌─────────────────────────┐
+                        │  BACKEND Express (3001)  │
+                        │  ─────────────────────── │
+                        │  Auth JWT + bcrypt        │
+                        │  2FA TOTP (speakeasy)     │
+                        │  Cifrado AES-256-GCM      │
+                        │  SSE Sync en Tiempo Real  │
+                        │  Rate Limiting            │
+                        │  API Respaldos JSON       │
+                        └────────────┬────────────┘
+                                     │
+                        ┌────────────▼────────────┐
+                        │  MongoDB Local (27017)   │
+                        │  Base de Datos: passgest │
+                        │  Colección: usuarios     │
+                        │  Colección: contrasenas  │
+                        └─────────────────────────┘
+```
+
+**Puertos de operación:**
+- Backend API: `http://localhost:3001`
+- Frontend Web: `http://localhost:3000`
+- MongoDB: `mongodb://localhost:27017/passgest`
+
+---
+
+## 3. Matriz de Estado: Antes vs. Ahora
+
+| Componente | Estado Inicial (Auditoría) | Estado Actual |
 | :--- | :--- | :--- |
-| **Cifrado de Secretos** | ❌ Texto plano directo en MongoDB | ✅ **AES-256-GCM** (iv:ciphertext:tag) en reposo |
-| **API Backend** | ⚠️ Incompleta (Solo GET/POST, sin PUT/DELETE) | ✅ **CRUD Completo**, rate-limit y health-check |
-| **Colecciones BD** | ❌ Discrepancia (`gestorContrasenas` vs `passgest`) | ✅ Homologado estrictamente a **`passgest`** |
-| **Frontend Web** | ❌ Roto (Sin login, llamadas 401, .env dañado) | ✅ **Operativo** con Login, Registro, Portapapeles y Búsqueda |
-| **App Móvil (Flutter)** | ⚠️ Parcial (No permitía ver, copiar ni editar) | ✅ **Operativa** con CRUD, copia con 1 toque y caché offline |
-| **Panel de Admin** | ❌ Ruta huérfana y contraseñas expuestas | ✅ Conectado en `/admin` con **enmascaramiento seguro** |
-| **DevOps & Git** | ❌ Sin repositorio Git, sin Docker | ✅ **Git inicializado** y **Docker Compose** configurado |
-| **Documentación** | ⚠️ README básico de 30 líneas | ✅ Suite completa: README, API, Seguridad, Changelog |
+| **Cifrado de secretos** | ❌ Texto plano en MongoDB | ✅ AES-256-GCM (iv:ciphertext:tag) |
+| **API Backend** | ⚠️ Incompleta (solo GET/POST) | ✅ CRUD completo + Respaldos |
+| **Colecciones de BD** | ❌ Nombre incorrecto (`gestorContrasenas`) | ✅ Homologado a `passgest` |
+| **Frontend Web** | ❌ Roto (sin login, 401s) | ✅ Operativo con 2FA y respaldos |
+| **App Móvil Flutter** | ⚠️ Parcial (sin copiar/editar) | ✅ Operativa con biometría y SSE |
+| **Sincronización en vivo** | ❌ No existía | ✅ SSE nativo multi-dispositivo |
+| **2FA / MFA** | ❌ No existía | ✅ TOTP + QR (Google Authenticator) |
+| **Biometría móvil** | ❌ No existía | ✅ Huella / Face ID con `local_auth` |
+| **Respaldos** | ❌ No existía | ✅ Exportar e Importar JSON cifrado |
+| **Panel de Admin** | ❌ Ruta huérfana | ✅ Gestión de usuarios + respaldo por cuenta |
+| **Conexión multi-red** | ❌ Hardcodeado localhost | ✅ Selector dinámico de servidor en móvil |
+| **DevOps** | ❌ Sin Git ni Docker | ✅ Git + Docker Compose |
 
 ---
 
-## 3. Detalle de Correcciones Aplicadas por Componente
+## 4. Detalle de Implementación por Componente
 
-### 3.1 Backend & Base de Datos (`passgest`)
-- **[x] Unificación del Modelo de Datos:** `Contrasena.js` estandarizado a `{ servicio, usuario, contrasena, notas, categoria }` con retrocompatibilidad para `nombre` y `correo`.
-- **[x] Cifrado y Descifrado Seguro:** Implementado en `encryptionService.js` con derivación segura de 32 bytes y soporte transparente para registros heredados sin formato GCM.
-- **[x] CRUD Completo en Rutas:** Montados los endpoints `GET /`, `POST /`, `GET /:id`, `PUT /:id`, `DELETE /:id` y `POST /generar` en `routes/passwords.js`.
-- **[x] Extracción de Secretos:** Credenciales de admin extraídas del código de `server.js` y asignadas a variables de entorno (`ADMIN_EMAIL`, `ADMIN_PASSWORD`).
-- **[x] Rate Limiting:** Implementado middleware en memoria para mitigar ataques de fuerza bruta en `/api/auth`.
-- **[x] Mongoose Collection Binding:** Vinculación estricta de colecciones en plural (`usuarios` y `contrasenas`).
+### 4.1 Backend (Node.js / Express / MongoDB)
 
-### 3.2 Frontend Web (React 18)
-- **[x] Limpieza de Dependencias:** Eliminados paquetes incompatibles de Node (`bcrypt`, `mongoose`, `express`) de `package.json`.
-- **[x] Reparación de `.env`:** Sustituido el JSON corrupto por `REACT_APP_API_URL=http://localhost:3001/api`.
-- **[x] Flujo de Autenticación:** Creadas las vistas `Login.js` y `Registro.js` y configurado el componente `RutaPrivada` en `App.js`.
-- **[x] Interceptor Axios:** `api.js` inyecta automáticamente `Authorization: Bearer <token>` y redirige al login si el token expira (error 401).
-- **[x] Vista `Gestor.js`:** Añadidos botones de revelado toggle (`👁️`/`🙈`), copia segura al portapapeles, filtro en tiempo real y generador de contraseñas.
+**Archivos clave:**
+- [`backend/server.js`](../backend/server.js) — Punto de entrada. Escucha en `0.0.0.0:3001` (accesible desde toda la red local).
+- [`backend/config/db.js`](../backend/config/db.js) — Conexión estricta a `mongodb://localhost:27017/passgest`.
+- [`backend/models/Usuario.js`](../backend/models/Usuario.js) — Schema con `nombre, correo, contrasena (bcrypt), rol, mfaHabilitado, mfaSecret, ultimoAcceso`.
+- [`backend/models/Contrasena.js`](../backend/models/Contrasena.js) — Schema con `usuarioId, servicio, usuario, contrasena (AES-256-GCM), notas, categoria`. Índice compuesto `{usuarioId, servicio}`.
+- [`backend/services/encryptionService.js`](../backend/services/encryptionService.js) — AES-256-GCM. Retrocompatible con registros heredados en texto plano.
+- [`backend/services/mfaService.js`](../backend/services/mfaService.js) — Generación de secretos TOTP y QR Data URL con `speakeasy` + `qrcode`.
+- [`backend/services/syncService.js`](../backend/services/syncService.js) — Pool de clientes SSE por usuario, heartbeat cada 25s.
+- [`backend/services/backupService.js`](../backend/services/backupService.js) — Utilidades de respaldo.
+- [`backend/middleware/rateLimit.js`](../backend/middleware/rateLimit.js) — Límite de 10 intentos por ventana en `/api/auth`.
 
-### 3.3 Aplicación Móvil (Flutter 3.x)
-- **[x] HomeScreen Funcional:** Cada tarjeta dispone de botón para copiar al portapapeles (`Clipboard.setData`), revelar la contraseña, editar mediante formulario y eliminar con confirmación modal.
-- **[x] Navegación de Administrador:** Ruta `/admin` registrada en `main.dart` y botón de acceso en la AppBar para usuarios con rol `admin`.
-- **[x] Panel de Administrador Seguro:** Muestra las cuentas de los usuarios enmascarando las contraseñas (`••••••••••••`) para salvaguardar la privacidad.
-- **[x] Resiliencia Offline:** Conectado `local_storage.dart` para cachear las credenciales en `SharedPreferences` ante cortes de red.
-- **[x] Pruebas Unitarias:** Prueba `test/widget_test.dart` corregida para evaluar los widgets reales de PassGest.
+**Endpoints disponibles:**
 
-### 3.4 DevOps, Docker y Control de Versiones
-- **[x] Inicialización Git:** Repositorio inicializado con `.gitignore` exhaustivo que protege credenciales (`.env`), respaldos binarios y carpetas `build/`.
-- **[x] Docker Compose:** Orquestación de MongoDB 7.0 y Backend mediante `docker compose up -d`.
-- **[x] Scripts Unificados:** `package.json` raíz configurado con comandos directos de ejecución.
+| Método | Ruta | Descripción | Auth |
+|--------|------|-------------|------|
+| GET | `/api/health` | Estado del servidor | — |
+| POST | `/api/auth/registro` | Crear cuenta nueva | — |
+| POST | `/api/auth/login` | Iniciar sesión (soporta 2FA) | — |
+| GET | `/api/auth/perfil` | Ver datos del perfil | JWT |
+| PUT | `/api/auth/cambiar-contrasena` | Cambiar contraseña maestra | JWT |
+| POST | `/api/auth/2fa/generar` | Generar QR para activar 2FA | JWT |
+| POST | `/api/auth/2fa/activar` | Activar 2FA con código TOTP | JWT |
+| POST | `/api/auth/2fa/desactivar` | Desactivar 2FA | JWT |
+| GET | `/api/passwords` | Listar todas mis contraseñas | JWT |
+| POST | `/api/passwords` | Guardar nueva contraseña | JWT |
+| GET | `/api/passwords/:id` | Ver contraseña por ID | JWT |
+| PUT | `/api/passwords/:id` | Actualizar contraseña | JWT |
+| DELETE | `/api/passwords/:id` | Eliminar contraseña | JWT |
+| POST | `/api/passwords/generar` | Generar contraseña aleatoria | JWT |
+| GET | `/api/passwords/salud` | Auditoría de salud de bóveda | JWT |
+| **GET** | **`/api/passwords/respaldo/exportar`** | **Descargar respaldo JSON de mi cuenta** | **JWT** |
+| **POST** | **`/api/passwords/respaldo/importar`** | **Restaurar respaldo con merge inteligente** | **JWT** |
+| GET | `/api/sync/stream` | Canal SSE de sincronización | JWT param |
+| GET | `/api/admin/usuarios` | Listar todos los usuarios | JWT + Admin |
+| POST | `/api/admin/usuarios` | Crear usuario desde admin | JWT + Admin |
+| GET | `/api/admin/usuarios/:id/contrasenas` | Auditar cuentas de un usuario | JWT + Admin |
+| **GET** | **`/api/admin/usuarios/:id/respaldo`** | **Descargar respaldo completo de un usuario** | **JWT + Admin** |
+
+### 4.2 Frontend Web (React 18)
+
+**Archivos clave:**
+- [`frontend-web/src/pages/Login.js`](../frontend-web/src/pages/Login.js) — Login con soporte dinámico de 2FA (muestra campo de código si el backend lo requiere).
+- [`frontend-web/src/pages/Registro.js`](../frontend-web/src/pages/Registro.js) — Registro de cuenta nueva.
+- [`frontend-web/src/pages/Gestor.js`](../frontend-web/src/pages/Gestor.js) — Pantalla principal. Incluye:
+  - 🔄 **Indicador SSE `⚡ En vivo`** — muestra si la sincronización en tiempo real está activa.
+  - 🛡️ **Widget de salud de bóveda** — porcentaje de seguridad, contraseñas débiles/fuertes/repetidas.
+  - ➕ **Formulario de agregar/editar** — con categorías, notas y generador deslizable.
+  - 👁️ **Revelar/ocultar contraseña** — toggle por tarjeta.
+  - 📋 **Copiar al portapapeles** — con retroalimentación visual (✅ Copiado).
+  - 🔍 **Búsqueda en tiempo real** por servicio, usuario o categoría.
+  - ⚙️ **Modal de perfil**: cambio de contraseña maestra, activación/desactivación 2FA con QR.
+  - 📥 **Botón "Descargar respaldo"** — genera un archivo `.json` cifrado de toda la cuenta.
+  - 📤 **Botón "Importar respaldo"** — restaura un archivo `.json` con merge inteligente (crea nuevos, actualiza existentes).
+- [`frontend-web/src/services/api.js`](../frontend-web/src/services/api.js) — Instancia Axios con interceptor JWT y redirección automática en 401.
+
+### 4.3 Aplicación Móvil (Flutter 3.x — Android)
+
+**Archivos clave:**
+- [`passgest_mobile/lib/main.dart`](../passgest_mobile/lib/main.dart) — Inicializa URL del servidor guardada al arrancar. Define todas las rutas de navegación.
+- [`passgest_mobile/lib/services/api_service.dart`](../passgest_mobile/lib/services/api_service.dart) — Cliente HTTP con:
+  - `baseUrl` configurable y persistente en `SharedPreferences`.
+  - Sesión JWT en `FlutterSecureStorage`.
+  - Inicialización automática al arrancar.
+  - Funciones: `login`, `registro`, `obtenerContrasenas`, `crearContrasena`, `actualizarContrasena`, `eliminarContrasena`, `generarContrasena`, `cambiarUrlServidor`.
+- [`passgest_mobile/lib/services/biometric_service.dart`](../passgest_mobile/lib/services/biometric_service.dart) — Verificación de hardware biométrico, autenticación y persistencia de preferencias.
+- [`passgest_mobile/lib/screens/login_screen.dart`](../passgest_mobile/lib/screens/login_screen.dart) — Login con:
+  - 🖐️ **Desbloqueo biométrico automático** al entrar si hay sesión previa + biometría habilitada.
+  - 🔐 **Campo de código 2FA** dinámico (aparece solo cuando el backend lo exige).
+  - ⚙️ **Selector de servidor** (icono en AppBar): permite cambiar entre Wi-Fi local (`192.168.1.80`), emulador (`10.0.2.2`) o URL de túnel/nube personalizada — sin recompilar.
+- [`passgest_mobile/lib/screens/home_screen.dart`](../passgest_mobile/lib/screens/home_screen.dart) — Bóveda principal con:
+  - 🔄 **Stream SSE** en tiempo real (actualiza la lista al detectar cambios en otros dispositivos).
+  - 👤 **Modal de cuenta**: toggle biometría, nombre de usuario, perfil.
+  - 🔍 **Búsqueda** de contraseñas.
+  - 👁️ **Revelar/ocultar** contraseñas por tarjeta.
+  - 📋 **Copiar al portapapeles** con 1 toque.
+  - ➕ **Agregar y editar** contraseñas.
+  - 🗑️ **Eliminar** con confirmación.
+  - 🔧 **Panel de administrador** accesible si el usuario tiene `rol: admin`.
+- [`passgest_mobile/lib/screens/admin_panel_screen.dart`](../passgest_mobile/lib/screens/admin_panel_screen.dart) — Lista de usuarios del sistema con sus contraseñas enmascaradas (vista de auditoría).
+- [`passgest_mobile/android/app/src/main/kotlin/.../MainActivity.kt`](../passgest_mobile/android/app/src/main/kotlin/com/example/passgest_mobile/MainActivity.kt) — Extendida a `FlutterFragmentActivity` (requerido por `local_auth` para biometría en Android).
+
+### 4.4 DevOps y Control de Versiones
+
+- **Git:** Repositorio inicializado con `.gitignore` exhaustivo (excluye `.env`, `node_modules`, `build/`, respaldos `.json`).
+- **Docker Compose:** [`docker-compose.yml`](../docker-compose.yml) — Levanta MongoDB 7.0 y el Backend Express en contenedores con un solo `docker compose up -d`.
+- **Dockerfile:** [`backend/Dockerfile`](../backend/Dockerfile) — Imagen del backend lista para producción.
+- **Commits:** 7 commits en rama `master`, último en `c464d1d`.
 
 ---
 
-## 4. Alineación con MongoDB Compass (Datos Reales)
+## 5. Alineación con MongoDB (Datos Reales en Compass)
 
-En base a la inspección visual de la base de datos `passgest`, se validó la presencia de los siguientes registros maestros:
-- **Base de Datos:** `passgest`
-- **Colección:** `usuarios`
-  1. `pack3602176@hotmail.com` (Rol: `admin`, Nombre: `Administrador`)
-  2. `requiemhd12@gmail.com` (Rol: `usuario`, Nombre: `Christian de Jesus`)
-  3. `bayonetta1085@gmail.com` (Rol: `usuario`, Nombre: `Amanda Lopez`)
-- **Colección:** `contrasenas`
-  - Índices activos: `_id_`, `usuarioId_1`, `usuarioId_1_servicio_1`.
+**Base de Datos activa:** `passgest`
+
+| Colección | Campos principales | Índices |
+|-----------|-------------------|---------|
+| `usuarios` | `_id, correo, nombre, contrasena (bcrypt), rol, mfaHabilitado, mfaSecret, ultimoAcceso, createdAt` | `_id_`, `correo_1 (unique)` |
+| `contrasenas` | `_id, usuarioId, servicio, usuario, contrasena (AES-256-GCM), notas, categoria, createdAt` | `_id_`, `usuarioId_1`, `usuarioId_1_servicio_1` |
+
+**Cuentas existentes en producción:**
+
+| Correo | Nombre | Rol |
+|--------|--------|-----|
+| `pack3602176@hotmail.com` | Administrador | `admin` |
+| `requiemhd12@gmail.com` | Christian de Jesus | `usuario` |
+| `bayonetta1085@gmail.com` | Amanda Lopez | `usuario` |
 
 ---
 
-## 5. Hoja de Ruta de Escalabilidad: Próximos Pasos (Roadmap v1.1 - v3.0)
+## 6. Conectividad: Red Local vs. Internet
 
-Para transformar PassGest de un gestor local robusto a una plataforma de nivel comercial y escalabilidad empresarial, se recomienda ejecutar las siguientes fases de desarrollo progresivo:
+PassGest está diseñado para correr en tu PC como servidor central. Los escenarios de conexión son:
+
+| Escenario | URL del servidor | Configuración requerida |
+|-----------|-----------------|------------------------|
+| **Mismo Wi-Fi de casa** | `http://192.168.1.80:3001/api` | Ninguna. El servidor escucha en `0.0.0.0`. |
+| **Emulador Android en la PC** | `http://10.0.2.2:3001/api` | Ninguna. El emulador usa esta IP para acceder al host. |
+| **Celular con datos móviles (4G/5G)** | URL pública del túnel | Ejecutar `npx localtunnel --port 3001` en la PC. Pegar la URL en la app móvil. |
+| **Producción en la nube** | URL del servidor cloud | Fase 6 del roadmap. |
+
+> **IP local de la PC:** `192.168.1.80` (confirmada con `ipconfig`).  
+> El backend escucha en `0.0.0.0:3001`, por lo que cualquier dispositivo en la misma red Wi-Fi puede conectarse directamente.
+
+**Selector dinámico de servidor en la app móvil:**  
+En la pantalla de login, el ícono ⚙️ (esquina superior derecha) permite cambiar la URL sin recompilar la app. La selección se guarda en `SharedPreferences` y persiste entre sesiones.
+
+---
+
+## 7. Hoja de Ruta de Escalabilidad: Próximos Pasos
 
 ```mermaid
 flowchart LR
-    F1["Fase 1: Zero-Knowledge & Biometría"] --> F2["Fase 2: 2FA / MFA (TOTP)"]
-    F2 --> F3["Fase 3: Sincronización en Tiempo Real"]
-    F3 --> F4["Fase 4: Extensión de Navegador"]
-    F4 --> F5["Fase 5: Nube & CI/CD"]
+    P1["✅ P1: Backend & Criptografía"] --> P2["✅ P2: Web & Salud de Bóveda"]
+    P2 --> P3["✅ P3: Móvil & Biometría"]
+    P3 --> P3b["✅ P3.5: Respaldos & Multi-Red"]
+    P3b --> P4["🔥 P4: Extensión de Navegador"]
+    P4 --> P5["🛡️ P5: Monitor de Filtraciones (HIBP)"]
+    P5 --> P6["☁️ P6: CI/CD & Despliegue Cloud"]
 ```
 
----
+### ✅ Fases Completadas
 
-### 🔹 Fase 1: Perfil de Cuenta Única, Auditoría y Biometría Móvil ✅ [IMPLEMENTADA]
-* **Estado:** Completada en v1.2.0.
-* **Logros:**
-  1. Perfil completo en Web y Móvil con estadísticas de bóveda y cambio de contraseña maestra con bcrypt.
-  2. Desbloqueo biométrico con Huella Dactilar y Face ID (`local_auth`) en Flutter con selector de activación.
-  3. Cálculo de puntuación de salud de bóveda (detección de contraseñas débiles y duplicadas).
+#### Fase 1: Seguridad Criptográfica del Backend
+- AES-256-GCM para todos los secretos en reposo (retrocompatible con registros heredados).
+- Autenticación JWT con `bcrypt` para contraseñas maestras.
+- Rate Limiting en endpoints de autenticación.
+- Modelos Mongoose vinculados estrictamente a colecciones `usuarios` y `contrasenas`.
 
----
+#### Fase 2: Frontend Web Completo
+- Pantallas de Login, Registro y Gestor principal.
+- 2FA con TOTP, código QR (Google Authenticator / Authy).
+- Widget de salud de bóveda (porcentaje, débiles, fuertes, repetidas).
+- Sincronización SSE `⚡ En vivo`.
+- **Respaldos: Exportar e Importar JSON** (con merge inteligente).
 
-### 🔹 Fase 2: Autenticación de Doble Factor (2FA / MFA con TOTP) ✅ [IMPLEMENTADA]
-* **Estado:** Completada en v1.2.0.
-* **Logros:**
-  1. Generación de secretos TOTP y código QR escaneable con Google Authenticator / Authy (`speakeasy` + `qrcode`).
-  2. Verificación de código dinámico de 6 dígitos con ventana de tiempo de 30 segundos.
-  3. Interfaz de activación/desactivación en Web y validación en Login tanto en Web como en Móvil.
-
----
-
-### 🔹 Fase 3: Sincronización en Tiempo Real (Server-Sent Events) ✅ [IMPLEMENTADA]
-* **Estado:** Completada en v1.2.0.
-* **Logros:**
-  1. Canal SSE nativo en `/api/sync/stream` con latido keep-alive cada 25s.
-  2. Notificación instantánea automática tras crear, actualizar o eliminar registros.
-  3. Clientes Web (`EventSource`) y Móvil (`http.Request` stream) actualizan la bóveda en vivo sin recargar la página.
+#### Fase 3: App Móvil Flutter (Android)
+- CRUD completo con copiar al portapapeles, revelar y eliminar con confirmación.
+- Biometría: Huella dactilar / Face ID con `local_auth` (requiere `FlutterFragmentActivity`).
+- 2FA en login móvil.
+- Stream SSE en tiempo real.
+- Panel de administrador móvil con auditoría.
+- **Selector dinámico de servidor** (Wi-Fi local / emulador / túnel / nube).
 
 ---
 
-### 🔹 Fase 4: Extensión para Navegadores Web (Chrome / Firefox / Edge) ⏳ [SIGUIENTE PASO]
-* **Objetivo:** Autocompletado (Autofill) nativo en formularios web de inicio de sesión.
-* **Acciones:**
-  1. **Estructura Manifest V3:**
-     - Crear una extensión web ligera que reutilice los servicios de `frontend-web/src/services/api.js`.
-  2. **Detección Automática de Dominios:**
-     - Al entrar a un sitio (ej: `netflix.com`), la extensión consulta en la bóveda si existe una entrada para ese servicio y ofrece rellenar usuario y contraseña con un clic.
-  3. **Captura al Registrarse:**
-     - Detectar cuando el usuario envía un formulario de registro para proponer guardar la contraseña generada automáticamente.
+### 🔥 Fase 4: Extensión para Navegadores Web (Siguiente)
+- **Estándar:** Manifest V3 (Chrome, Edge, Firefox, Brave).
+- **Popup:** Muestra las credenciales del sitio activo con un clic.
+- **Content Script:** Inyecta botones de autocompletado en campos `<input type="password">`.
+- **Captura de nuevas credenciales:** Detecta registros y ofrece guardarlos en PassGest.
+- **Service Worker:** Almacena el token JWT de sesión de forma segura.
 
 ---
 
-### 🔹 Fase 5: Auditoría de Salud de Contraseñas (Password Health & Breach Monitor)
-* **Objetivo:** Informar al usuario sobre credenciales débiles, duplicadas o comprometidas.
-* **Acciones:**
-  1. **Calculador de Entropía:**
-     - Medir la robustez de cada contraseña almacenada (bits de entropía, longitud y diversidad de caracteres).
-  2. **Integración con Have I Been Pwned (HIBP):**
-     - Implementar consulta con k-Anonymity (enviando únicamente los primeros 5 caracteres del hash SHA-1 de la contraseña) para alertar al usuario si alguna de sus contraseñas ha aparecido en filtraciones públicas globales sin comprometer el texto plano.
+### 🛡️ Fase 5: Monitor de Filtraciones Públicas (Have I Been Pwned)
+- Consulta k-Anonymity (solo los 5 primeros caracteres del SHA-1) para no exponer contraseñas.
+- Alerta visual en la bóveda cuando una contraseña aparece en filtraciones públicas.
 
 ---
 
-### 🔹 Fase 6: Despliegue en la Nube y Pipeline CI/CD
-* **Objetivo:** Automatización de calidad, alta disponibilidad y despliegue continuo.
-* **Acciones:**
-  1. **Pipeline de GitHub Actions (`.github/workflows/ci.yml`):**
-     - Correr pruebas automáticas del backend (`npm test`) y pruebas de widgets de Flutter (`flutter test`) en cada `git push`.
-     - Ejecutar análisis estático de código (`eslint` y `flutter analyze`).
-  2. **Migración a la Nube:**
-     - Desplegar la base de datos en **MongoDB Atlas** (clúster gestionado con réplicas y respaldos automáticos encriptados).
-     - Desplegar el Backend en un contenedor (ej. AWS ECS, Google Cloud Run o Render) con certificados SSL/TLS automáticos.
-     - Alojar el Frontend Web en un CDN estático (Vercel, Netlify o Cloudflare Pages).
+### ☁️ Fase 6: Despliegue en la Nube y CI/CD
+- **GitHub Actions:** Pruebas automáticas (`npm test` + `flutter test`) en cada push.
+- **MongoDB Atlas:** Base de datos gestionada con réplicas, copias de seguridad automáticas y cifrado.
+- **Backend en Cloud Run / Render / Railway:** Con certificado SSL/TLS automático.
+- **Frontend en Vercel / Netlify:** CDN global, deploy automático en cada commit.

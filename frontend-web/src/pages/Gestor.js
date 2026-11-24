@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import api from '../services/api';
 
@@ -160,6 +160,57 @@ export default function Gestor() {
     } catch (err) {
       mostrarAlerta(err.response?.data?.error || 'Error al desactivar', 'error');
     }
+  };
+
+  const archivoRespaldoRef = useRef(null);
+
+  const descargarRespaldo = async () => {
+    try {
+      const res = await api.get('/passwords/respaldo/exportar');
+      const blob = new Blob([JSON.stringify(res.data, null, 2)], { type: 'application/json' });
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `passgest_backup_${(usuarioSesion.correo || 'cuenta').replace(/[^a-zA-Z0-9]/g, '_')}_${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      window.URL.revokeObjectURL(url);
+      mostrarAlerta('📥 Respaldo de cuenta descargado exitosamente');
+    } catch (err) {
+      mostrarAlerta('Error al descargar respaldo de la cuenta', 'error');
+    }
+  };
+
+  const importarRespaldo = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = async (evento) => {
+      try {
+        const contenido = JSON.parse(evento.target.result);
+        const boveda = contenido.boveda || (Array.isArray(contenido) ? contenido : null);
+        if (!boveda || !Array.isArray(boveda)) {
+          mostrarAlerta('El archivo no tiene un formato de respaldo válido de PassGest', 'error');
+          return;
+        }
+
+        const confirmacion = window.confirm(
+          `¿Deseas restaurar e importar ${boveda.length} contraseñas a tu cuenta?`
+        );
+        if (!confirmacion) return;
+
+        const res = await api.post('/passwords/respaldo/importar', { boveda });
+        if (res.data.ok) {
+          mostrarAlerta(`✅ ${res.data.mensaje}`);
+          cargarDatos();
+          cargarSalud();
+        }
+      } catch (err) {
+        mostrarAlerta('Error al leer o procesar el archivo JSON de respaldo', 'error');
+      } finally {
+        e.target.value = '';
+      }
+    };
+    reader.readAsText(file);
   };
 
   const generar = async () => {
