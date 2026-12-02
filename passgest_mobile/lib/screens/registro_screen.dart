@@ -39,11 +39,10 @@ final resultado = await ApiService.registrarUsuario(
 );
 
     setState(() => _cargando = false);
+    if (!mounted) return;
 
     if (resultado['token'] != null) {
-      if (mounted) {
-        Navigator.pushReplacementNamed(context, '/inicio');
-      }
+      Navigator.pushReplacementNamed(context, '/inicio');
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('✅ Cuenta creada exitosamente')),
       );

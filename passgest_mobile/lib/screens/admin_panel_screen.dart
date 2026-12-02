@@ -167,8 +167,10 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
             onPressed: () async {
               if (cCorreo.text.isEmpty || cNombre.text.isEmpty || cPass.text.isEmpty) return;
               await ApiService.crearUsuario(cCorreo.text.trim(), cNombre.text.trim(), cPass.text);
-              if (mounted) {
+              if (d.mounted) {
                 Navigator.pop(d);
+              }
+              if (mounted) {
                 _cargarDatos();
                 ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('✅ Usuario creado exitosamente')));
               }

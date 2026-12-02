@@ -570,7 +570,7 @@ export default function Gestor() {
             </div>
 
             {/* CAMBIAR CONTRASEÑA MAESTRA */}
-            <div style={{ padding: 16, border: '1px solid #e2e8f0', borderRadius: 8 }}>
+            <div style={{ marginBottom: 24, padding: 16, border: '1px solid #e2e8f0', borderRadius: 8 }}>
               <h4 style={{ margin: '0 0 10px 0', color: '#0f172a' }}>🔑 Cambiar Contraseña Maestra</h4>
               <form onSubmit={cambiarPassMaestra} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 <input
@@ -591,6 +591,33 @@ export default function Gestor() {
                 />
                 <button type="submit" style={styles.btnGuardar}>Actualizar Contraseña</button>
               </form>
+            </div>
+
+            {/* RESPALDO DE CUENTA */}
+            <div style={{ padding: 16, border: '1px solid #e2e8f0', borderRadius: 8 }}>
+              <h4 style={{ margin: '0 0 8px 0', color: '#0f172a' }}>💾 Respaldo de Bóveda</h4>
+              <p style={{ fontSize: 13, color: '#64748b', margin: '0 0 12px 0' }}>
+                Exporta tus credenciales en formato JSON o restaura un respaldo previo sin duplicar registros.
+              </p>
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                <button type="button" onClick={descargarRespaldo} style={{ ...styles.btnActivar2FA, flex: 1 }}>
+                  📥 Descargar respaldo
+                </button>
+                <button
+                  type="button"
+                  onClick={() => archivoRespaldoRef.current?.click()}
+                  style={{ ...styles.btnPerfil, flex: 1 }}
+                >
+                  📤 Importar respaldo
+                </button>
+                <input
+                  ref={archivoRespaldoRef}
+                  type="file"
+                  accept="application/json,.json"
+                  onChange={importarRespaldo}
+                  style={{ display: 'none' }}
+                />
+              </div>
             </div>
           </div>
         </div>

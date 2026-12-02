@@ -1,18 +1,20 @@
 import 'dart:convert';
-import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'local_storage.dart';
 
-// 🔧 URL configurable con soporte para red local, emulador y túnel remoto
+// 🔧 URL configurable con soporte para red local, emulador, web y túnel remoto
 String _urlConfigurada = '';
 
 String get baseUrl {
   if (_urlConfigurada.isNotEmpty) return _urlConfigurada;
-  // Por defecto en Android físico apunta a la IP local de la PC; en emulador 10.0.2.2
-  if (Platform.isAndroid) return 'http://192.168.1.80:3001/api';
-  return 'http://localhost:3001/api'; // Windows / macOS / Linux / iOS
+  // En Web / Windows / macOS / Linux / iOS apunta a localhost; en Android físico a la IP local de la PC
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+    return 'http://192.168.1.80:3001/api';
+  }
+  return 'http://localhost:3001/api';
 }
 
 class ApiService {

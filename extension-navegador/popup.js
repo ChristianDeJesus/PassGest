@@ -124,7 +124,7 @@ async function cargarBoveda() {
     return;
   }
 
-  todasLasCredenciales = res.contrasenas || [];
+  todasLasCredenciales = res.datos || res.contrasenas || [];
 
   // Mostrar las del sitio actual primero
   const dominioLimpio = dominio.toLowerCase();

@@ -90,9 +90,10 @@ class _FormularioAgregarState extends State<FormularioAgregar> {
     }
 
     setState(() => _cargando = false);
+    if (!mounted) return;
 
     if (resultado['ok'] == true || resultado['_id'] != null) {
-      if (mounted) Navigator.pop(context, true);
+      Navigator.pop(context, true);
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(
@@ -159,7 +160,7 @@ class _FormularioAgregarState extends State<FormularioAgregar> {
 
               // Categoría
               DropdownButtonFormField<String>(
-                value: _categoria,
+                initialValue: _categoria,
                 decoration: const InputDecoration(
                   labelText: 'Categoría',
                   border: OutlineInputBorder(),

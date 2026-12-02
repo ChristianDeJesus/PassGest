@@ -49,10 +49,11 @@ async function buscarCredencialesParaDominio(dominio) {
   if (!session?.token) return [];
 
   const { data } = await apiCall('/passwords', 'GET', null, session.token);
-  if (!data?.ok || !Array.isArray(data.contrasenas)) return [];
+  const lista = data?.datos || data?.contrasenas;
+  if (!data?.ok || !Array.isArray(lista)) return [];
 
   const dominioLimpio = dominio.replace(/^www\./, '').toLowerCase();
-  return data.contrasenas.filter(c => {
+  return lista.filter(c => {
     const servicio = (c.servicio || '').toLowerCase();
     return servicio.includes(dominioLimpio) || dominioLimpio.includes(servicio);
   });
