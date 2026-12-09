@@ -5,6 +5,32 @@ El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1
 
 ---
 
+## [1.5.1] - 2026-12-09 — Reparación de Inicio de Sesión Móvil (Android)
+
+### 🔧 Corregido
+- **Tráfico HTTP en Android (`AndroidManifest.xml`):** Agregado `android:usesCleartextTraffic="true"` en `<application>`; sin este atributo Android 9+ bloqueaba las peticiones HTTP hacia el servidor local o emulador.
+- **IP local Wi-Fi y normalización de URL (`api_service.dart`):** Actualizada la IP por defecto de Android de `192.168.1.80` a `192.168.1.127`, normalización automática (`http://` y `/api`), restauración de `_usuario` al arrancar (soporte completo de desbloqueo biométrico), respaldo en `SharedPreferences` ante errores de Keystore y decodificación segura de JSON.
+- **Diagnóstico en Login Móvil (`login_screen.dart`):** Agregado chip visible con la URL activa del servidor, acceso rápido `Localhost / USB ADB` y botón **Probar conexión** contra `/api/health`.
+- **Extensión (`popup.html`, `manifest.json`):** Actualizada referencia de IP Wi-Fi local a `192.168.1.127`.
+
+---
+
+## [1.5.0] - 2026-12-01 — Extensión, Monitor HIBP, Íconos Multiplataforma y CI/CD
+
+### 🚀 Agregado
+- **Extensión de Navegador (Manifest V3 - `extension-navegador/`):** Autocompletado automático en formularios web, menú de cuentas por dominio, generador integrado, captura de nuevas credenciales y soporte para URLs remotas (`https://*/*`).
+- **Monitor de Filtraciones Públicas (HIBP k-Anonymity):** `breachService.js` y rutas `GET /api/passwords/filtraciones` + `POST /api/passwords/verificar-filtracion` integrados tanto en Web como en la App Flutter.
+- **Íconos Multiplataforma (.ico y PNG):** Generación de íconos oficiales PassGest mediante `flutter_launcher_icons` e `.ico` multiresolución para Windows (`app_icon.ico`), Web (`favicon.ico`, `Icon-192.png`, `Icon-512.png`) y Android (`mipmap-*/launcher_icon.png`).
+- **Pipeline CI/CD y Pruebas Automatizadas:** Pruebas unitarias en Backend (`backend/tests/security.test.js`), plantilla `backend/.env.example` y workflow `.github/workflows/ci.yml`.
+
+### 🔧 Corregido
+- **Compatibilidad Flutter Web (`api_service.dart`):** Reemplazo de `dart:io` (`Platform.isAndroid`) por `kIsWeb` + `defaultTargetPlatform` para compilación web limpia.
+- **0 advertencias en `flutter analyze`:** Corrección de `use_build_context_synchronously` y uso de `initialValue` en `DropdownButtonFormField`.
+- **Respaldo en UI Web (`Gestor.js`):** Botones de exportar e importar respaldo JSON conectados dentro del modal de cuenta.
+- **Lectura de credenciales en extensión:** Soporte para `{ datos: [...] }` devuelto por `/api/passwords`.
+
+---
+
 ## [1.4.0] - 2026-11-23 — Respaldos de Cuenta y Conectividad Multi-Red
 
 ### 🚀 Agregado

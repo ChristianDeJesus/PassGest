@@ -26,15 +26,16 @@
 
 ```
 📁 PassGest/
-├── 📁 backend/              # API REST (Node.js, Express, Mongoose, Cifrado AES-256-GCM)
+├── 📁 backend/              # API REST (Node.js, Express, AES-256-GCM, 2FA, HIBP, SSE)
 ├── 📁 frontend-web/         # Cliente Web (React 18, React Router, Axios)
-├── 📁 passgest_mobile/      # Aplicación Móvil y de Escritorio (Flutter 3.x, Dart)
+├── 📁 passgest_mobile/      # App Multiplataforma (Android / Windows / Web en Flutter 3.x)
+├── 📁 extension-navegador/  # Extensión Manifest V3 (Chrome, Edge, Firefox, Brave)
+├── 📁 .github/workflows/    # Pipeline CI/CD (GitHub Actions)
 ├── 📁 docs/                 # Documentación técnica y especificaciones
 │   ├── 📄 INFORME_AUDITORIA_Y_PLAN_DE_ACCION.md
 │   ├── 📄 api-reference.md
 │   └── 📄 seguridad.md
 ├── 📄 docker-compose.yml    # Orquestación de contenedores (Mongo + Backend)
-├── 📄 .env.example          # Plantilla de variables de entorno
 └── 📄 README.md             # Documentación principal
 ```
 

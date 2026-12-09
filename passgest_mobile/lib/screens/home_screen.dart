@@ -257,6 +257,66 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Future<void> _auditarFiltracionesHIBP() async {
+    _mostrarMensaje('🔎 Verificando contraseñas contra Have I Been Pwned...');
+    final res = await ApiService.auditarFiltraciones();
+    if (!mounted) return;
+
+    if (res['ok'] != true) {
+      _mostrarMensaje('❌ ${res['error'] ?? 'Error al auditar filtraciones'}');
+      return;
+    }
+
+    final int filtradas = res['totalFiltradas'] ?? 0;
+    final int analizadas = res['totalAnalizadas'] ?? 0;
+    final List detalles = (res['detalles'] as List? ?? []).where((d) => d['filtrada'] == true).toList();
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Row(
+          children: [
+            Icon(
+              filtradas > 0 ? Icons.warning_amber_rounded : Icons.verified_user,
+              color: filtradas > 0 ? Colors.red : Colors.green,
+            ),
+            const SizedBox(width: 8),
+            const Text('Monitor HIBP', style: TextStyle(fontSize: 18)),
+          ],
+        ),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Cuentas analizadas: $analizadas'),
+              Text(
+                filtradas > 0
+                    ? '⚠️ $filtradas contraseña(s) expuesta(s) en filtraciones públicas:'
+                    : '✅ Ninguna de tus contraseñas aparece en filtraciones públicas.',
+                style: TextStyle(
+                  fontWeight: FontWeight.bold,
+                  color: filtradas > 0 ? Colors.red[800] : Colors.green[800],
+                ),
+              ),
+              if (detalles.isNotEmpty) const SizedBox(height: 10),
+              ...detalles.map((d) => Padding(
+                    padding: const EdgeInsets.only(bottom: 6),
+                    child: Text(
+                      '• ${d['servicio']} (${d['usuario']}): vista ${d['exposiciones']} veces',
+                      style: const TextStyle(fontSize: 13),
+                    ),
+                  )),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cerrar')),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final usuario = ApiService.usuarioActual;
@@ -296,6 +356,11 @@ class _HomeScreenState extends State<HomeScreen> {
         backgroundColor: Colors.blue[800],
         foregroundColor: Colors.white,
         actions: [
+          IconButton(
+            icon: const Icon(Icons.security),
+            tooltip: 'Verificar Filtraciones (HIBP)',
+            onPressed: _auditarFiltracionesHIBP,
+          ),
           IconButton(
             icon: const Icon(Icons.account_circle),
             tooltip: 'Mi Cuenta',

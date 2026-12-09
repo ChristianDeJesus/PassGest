@@ -280,3 +280,35 @@ Authorization: Bearer <token_jwt>
 - **Ruta:** `/api/auth/2fa/desactivar`
 - **Cuerpo:** `{ "contrasena": "MiPasswordMaestra" }`
 
+---
+
+## 6. Respaldos y Monitor de Filtraciones (`/api/passwords`)
+
+### 6.1 Exportar Respaldo JSON de la Cuenta
+- **Método:** `GET`
+- **Ruta:** `/api/passwords/respaldo/exportar`
+- **Respuesta:** Archivo `.json` descargable con `{ app, version, tipo, fechaExportacion, cuenta, total, boveda }`.
+
+### 6.2 Importar / Restaurar Respaldo JSON
+- **Método:** `POST`
+- **Ruta:** `/api/passwords/respaldo/importar`
+- **Cuerpo:** `{ "boveda": [ { "servicio": "...", "usuario": "...", "contrasena": "...", "notas": "...", "categoria": "..." } ] }`
+
+### 6.3 Auditar Filtraciones Públicas (HIBP k-Anonymity)
+- **Método:** `GET`
+- **Ruta:** `/api/passwords/filtraciones`
+- **Privacidad:** Calcula SHA-1 localmente en el servidor y envía a `api.pwnedpasswords.com` únicamente los primeros 5 caracteres hexadecimales del hash.
+- **Respuesta (`200 OK`):** `{ ok: true, totalAnalizadas, totalFiltradas, detalles: [ { _id, servicio, usuario, filtrada, exposiciones } ] }`
+
+### 6.4 Verificar una Contraseña Individual (HIBP)
+- **Método:** `POST`
+- **Ruta:** `/api/passwords/verificar-filtracion`
+- **Cuerpo:** `{ "contrasena": "..." }`
+- **Respuesta (`200 OK`):** `{ ok: true, filtrada: false, exposiciones: 0 }`
+
+### 6.5 Respaldo Administrativo por Usuario
+- **Método:** `GET`
+- **Ruta:** `/api/admin/usuarios/:id/respaldo`
+- **Acceso:** Solo `rol === 'admin'`
+
+

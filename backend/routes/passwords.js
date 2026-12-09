@@ -10,7 +10,9 @@ const {
   generar,
   auditarSalud,
   exportarRespaldo,
-  importarRespaldo
+  importarRespaldo,
+  auditarFiltraciones,
+  verificarFiltracion
 } = require('../controllers/passwordController');
 
 const router = express.Router();
@@ -20,6 +22,8 @@ router.use(verificarToken);
 
 // Endpoints
 router.get('/salud', auditarSalud);
+router.get('/filtraciones', auditarFiltraciones);
+router.post('/verificar-filtracion', verificarFiltracion);
 router.get('/respaldo/exportar', exportarRespaldo);
 router.post('/respaldo/importar', importarRespaldo);
 router.get('/', obtenerTodas);

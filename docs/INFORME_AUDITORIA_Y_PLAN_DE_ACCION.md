@@ -1,9 +1,9 @@
 # 📋 INFORME DE AUDITORÍA, RESOLUCIÓN TÉCNICA Y HOJA DE RUTA DE ESCALABILIDAD
 **Proyecto:** PassGest (Gestor de Contraseñas Multiplataforma)  
-**Fecha de Actualización:** 23 de Noviembre de 2026  
+**Fecha de Actualización:** 9 de Diciembre de 2026  
 **Auditor & Desarrollador:** Agente Antigravity / Google DeepMind Team  
-**Versión del Documento:** 3.0.0  
-**Estado General:** ✅ NÚCLEO OPERATIVO — Backend + Web + Móvil + Respaldos Implementados
+**Versión del Documento:** 4.1.0  
+**Estado General:** ✅ ECOSISTEMA COMPLETO — Backend + Web + Móvil/PC/Android + Extensión + HIBP + CI/CD
 
 ---
 
@@ -138,6 +138,8 @@ PassGest es un **gestor de contraseñas multiplataforma** (Web + Android) que co
 | DELETE | `/api/passwords/:id` | Eliminar contraseña | JWT |
 | POST | `/api/passwords/generar` | Generar contraseña aleatoria | JWT |
 | GET | `/api/passwords/salud` | Auditoría de salud de bóveda | JWT |
+| **GET** | **`/api/passwords/filtraciones`** | **Auditar filtraciones HIBP (k-Anonymity)** | **JWT** |
+| **POST** | **`/api/passwords/verificar-filtracion`** | **Verificar 1 clave contra HIBP** | **JWT** |
 | **GET** | **`/api/passwords/respaldo/exportar`** | **Descargar respaldo JSON de mi cuenta** | **JWT** |
 | **POST** | **`/api/passwords/respaldo/importar`** | **Restaurar respaldo con merge inteligente** | **JWT** |
 | GET | `/api/sync/stream` | Canal SSE de sincronización | JWT param |
@@ -176,7 +178,8 @@ PassGest es un **gestor de contraseñas multiplataforma** (Web + Android) que co
 - [`passgest_mobile/lib/screens/login_screen.dart`](../passgest_mobile/lib/screens/login_screen.dart) — Login con:
   - 🖐️ **Desbloqueo biométrico automático** al entrar si hay sesión previa + biometría habilitada.
   - 🔐 **Campo de código 2FA** dinámico (aparece solo cuando el backend lo exige).
-  - ⚙️ **Selector de servidor** (icono en AppBar): permite cambiar entre Wi-Fi local (`192.168.1.80`), emulador (`10.0.2.2`) o URL de túnel/nube personalizada — sin recompilar.
+  - ⚙️ **Selector de servidor** (icono en AppBar y badge en Login): permite cambiar entre Wi-Fi local (`192.168.1.127`), emulador (`10.0.2.2`), USB ADB (`localhost`) o URL de túnel/nube personalizada, con botón de **Probar conexión** (`/health`).
+- [`passgest_mobile/android/app/src/main/AndroidManifest.xml`](../passgest_mobile/android/app/src/main/AndroidManifest.xml) — Habilitado `android:usesCleartextTraffic="true"` (obligatorio en Android 9+ para peticiones HTTP en red local) junto a permisos biométricos.
 - [`passgest_mobile/lib/screens/home_screen.dart`](../passgest_mobile/lib/screens/home_screen.dart) — Bóveda principal con:
   - 🔄 **Stream SSE** en tiempo real (actualiza la lista al detectar cambios en otros dispositivos).
   - 👤 **Modal de cuenta**: toggle biometría, nombre de usuario, perfil.
@@ -223,13 +226,14 @@ PassGest está diseñado para correr en tu PC como servidor central. Los escenar
 
 | Escenario | URL del servidor | Configuración requerida |
 |-----------|-----------------|------------------------|
-| **Mismo Wi-Fi de casa** | `http://192.168.1.80:3001/api` | Ninguna. El servidor escucha en `0.0.0.0`. |
-| **Emulador Android en la PC** | `http://10.0.2.2:3001/api` | Ninguna. El emulador usa esta IP para acceder al host. |
+| **Mismo Wi-Fi de casa** | `http://192.168.1.127:3001/api` | Ninguna. El servidor escucha en `0.0.0.0`. |
+| **Celular Android por USB (ADB)** | `http://localhost:3001/api` | Ejecutar `adb reverse tcp:3001 tcp:3001` en la PC (funciona aunque cambie la IP). |
+| **Emulador Android en la PC** | `http://10.0.2.2:3001/api` | Nada. El emulador usa esta IP para acceder al host. |
 | **Celular con datos móviles (4G/5G)** | URL pública del túnel | Ejecutar `npx localtunnel --port 3001` en la PC. Pegar la URL en la app móvil. |
-| **Producción en la nube** | URL del servidor cloud | Fase 6 del roadmap. |
+| **Producción en la nube** | URL del servidor cloud | Variables de entorno cloud + HTTPS. |
 
-> **IP local de la PC:** `192.168.1.80` (confirmada con `ipconfig`).  
-> El backend escucha en `0.0.0.0:3001`, por lo que cualquier dispositivo en la misma red Wi-Fi puede conectarse directamente.
+> **IP local actual de la PC:** `192.168.1.127` (confirmada con `ipconfig`).  
+> El backend escucha en `0.0.0.0:3001` y `AndroidManifest.xml` cuenta con `android:usesCleartextTraffic="true"` para permitir tráfico HTTP en red local desde Android.
 
 **Selector dinámico de servidor en la app móvil:**  
 En la pantalla de login, el ícono ⚙️ (esquina superior derecha) permite cambiar la URL sin recompilar la app. La selección se guarda en `SharedPreferences` y persiste entre sesiones.
@@ -243,9 +247,9 @@ flowchart LR
     P1["✅ P1: Backend & Criptografía"] --> P2["✅ P2: Web & Salud de Bóveda"]
     P2 --> P3["✅ P3: Móvil & Biometría"]
     P3 --> P3b["✅ P3.5: Respaldos & Multi-Red"]
-    P3b --> P4["🔥 P4: Extensión de Navegador"]
-    P4 --> P5["🛡️ P5: Monitor de Filtraciones (HIBP)"]
-    P5 --> P6["☁️ P6: CI/CD & Despliegue Cloud"]
+    P3b --> P4["✅ P4: Extensión de Navegador"]
+    P4 --> P5["✅ P5: Monitor HIBP"]
+    P5 --> P6["✅ P6: CI/CD & Multiplataforma"]
 ```
 
 ### ✅ Fases Completadas
@@ -263,33 +267,41 @@ flowchart LR
 - Sincronización SSE `⚡ En vivo`.
 - **Respaldos: Exportar e Importar JSON** (con merge inteligente).
 
-#### Fase 3: App Móvil Flutter (Android)
+#### Fase 3: App Móvil Flutter (Android / Windows / Web)
 - CRUD completo con copiar al portapapeles, revelar y eliminar con confirmación.
 - Biometría: Huella dactilar / Face ID con `local_auth` (requiere `FlutterFragmentActivity`).
 - 2FA en login móvil.
 - Stream SSE en tiempo real.
 - Panel de administrador móvil con auditoría.
 - **Selector dinámico de servidor** (Wi-Fi local / emulador / túnel / nube).
+- **Íconos `.ico` y PNG multiplataforma** generados con `flutter_launcher_icons` + script `.ico`.
 
 ---
 
-### 🔥 Fase 4: Extensión para Navegadores Web (Siguiente)
-- **Estándar:** Manifest V3 (Chrome, Edge, Firefox, Brave).
-- **Popup:** Muestra las credenciales del sitio activo con un clic.
+#### Fase 4: Extensión para Navegadores Web ✅ [IMPLEMENTADA]
+- **Estándar:** Manifest V3 (Chrome, Edge, Firefox, Brave) en `extension-navegador/`.
+- **Popup:** Muestra las credenciales del sitio activo con un clic, buscador y generador.
 - **Content Script:** Inyecta botones de autocompletado en campos `<input type="password">`.
 - **Captura de nuevas credenciales:** Detecta registros y ofrece guardarlos en PassGest.
-- **Service Worker:** Almacena el token JWT de sesión de forma segura.
+- **Service Worker:** Almacena el token JWT de sesión y soporta URLs remotas (`https://*/*`).
 
 ---
 
-### 🛡️ Fase 5: Monitor de Filtraciones Públicas (Have I Been Pwned)
-- Consulta k-Anonymity (solo los 5 primeros caracteres del SHA-1) para no exponer contraseñas.
-- Alerta visual en la bóveda cuando una contraseña aparece en filtraciones públicas.
+#### Fase 5: Monitor de Filtraciones Públicas (Have I Been Pwned) ✅ [IMPLEMENTADA]
+- `backend/services/breachService.js` con k-Anonymity (solo los 5 primeros caracteres del SHA-1).
+- Endpoints `GET /api/passwords/filtraciones` y `POST /api/passwords/verificar-filtracion`.
+- Integración visual en Web (`Gestor.js`) y en App Flutter (`HomeScreen`).
 
 ---
 
-### ☁️ Fase 6: Despliegue en la Nube y CI/CD
-- **GitHub Actions:** Pruebas automáticas (`npm test` + `flutter test`) en cada push.
-- **MongoDB Atlas:** Base de datos gestionada con réplicas, copias de seguridad automáticas y cifrado.
-- **Backend en Cloud Run / Render / Railway:** Con certificado SSL/TLS automático.
-- **Frontend en Vercel / Netlify:** CDN global, deploy automático en cada commit.
+#### Fase 6: Pipeline CI/CD y Preparación Cloud ✅ [IMPLEMENTADA]
+- **GitHub Actions (`.github/workflows/ci.yml`):** Pruebas automáticas del backend (`npm test`), build de React y `flutter analyze` + `flutter test`.
+- **Pruebas Backend (`backend/tests/security.test.js`):** Cobertura para AES-256-GCM, generador criptográfico y HIBP k-Anonymity.
+- **Plantilla de despliegue:** `backend/.env.example` y `docker-compose.yml`.
+
+---
+
+### 📋 Puntos Pendientes para Producción / Escala Externa
+1. **Despliegue Cloud (MongoDB Atlas + Backend HTTPS + Frontend CDN):** Configurar `MONGODB_URI`, `JWT_SECRET`, `ENCRYPTION_KEY` y `REACT_APP_API_URL` en proveedor cloud.
+2. **Licencias Android / Firma APK Release:** Ejecutar `flutter doctor --android-licenses` y configurar `android/key.properties` para distribución en Play Store.
+3. **App Escritorio Electron (`app-escritorio/`):** Actualmente los archivos son stubs vacíos (`0 bytes`); opcional si se distribuye `flutter build windows`.

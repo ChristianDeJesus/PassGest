@@ -24,6 +24,8 @@ export default function Gestor() {
   const [mostrarModalPerfil, setMostrarModalPerfil] = useState(false);
   const [perfil, setPerfil] = useState(null);
   const [salud, setSalud] = useState(null);
+  const [filtraciones, setFiltraciones] = useState(null);
+  const [revisandoFiltraciones, setRevisandoFiltraciones] = useState(false);
   
   // Estados para cambio de contraseña maestra
   const [passActual, setPassActual] = useState('');
@@ -90,6 +92,28 @@ export default function Gestor() {
       const res = await api.get('/passwords/salud');
       if (res.data.ok) setSalud(res.data);
     } catch (_) {}
+  };
+
+  const revisarFiltraciones = async () => {
+    setRevisandoFiltraciones(true);
+    try {
+      const res = await api.get('/passwords/filtraciones');
+      if (res.data.ok) {
+        setFiltraciones(res.data);
+        if (res.data.totalFiltradas > 0) {
+          mostrarAlerta(
+            `⚠️ Se detectaron ${res.data.totalFiltradas} contraseñas expuestas en filtraciones públicas`,
+            'error'
+          );
+        } else {
+          mostrarAlerta('✅ Ninguna de tus contraseñas aparece en filtraciones conocidas (HIBP)');
+        }
+      }
+    } catch (err) {
+      mostrarAlerta(err.response?.data?.error || 'Error al consultar filtraciones públicas', 'error');
+    } finally {
+      setRevisandoFiltraciones(false);
+    }
   };
 
   const abrirPerfil = async () => {
@@ -324,13 +348,23 @@ export default function Gestor() {
       {/* Widget de Salud de la Bóveda */}
       {salud && salud.total > 0 && (
         <div style={styles.widgetSalud}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
             <span style={{ fontWeight: '600', color: '#1e293b' }}>
               🛡️ Seguridad de tu Bóveda: <strong>{salud.puntaje}%</strong>
             </span>
-            <span style={{ fontSize: 13, color: '#64748b' }}>
-              {salud.fuertes} Fuertes • {salud.debiles} Débiles • {salud.reutilizadas} Repetidas
-            </span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <span style={{ fontSize: 13, color: '#64748b' }}>
+                {salud.fuertes} Fuertes • {salud.debiles} Débiles • {salud.reutilizadas} Repetidas
+              </span>
+              <button
+                type="button"
+                onClick={revisarFiltraciones}
+                disabled={revisandoFiltraciones}
+                style={styles.btnGenerar}
+              >
+                {revisandoFiltraciones ? '⏳ Consultando HIBP...' : '🔎 Verificar Filtraciones'}
+              </button>
+            </div>
           </div>
           <div style={styles.barraContenedor}>
             <div
@@ -341,6 +375,21 @@ export default function Gestor() {
               }}
             />
           </div>
+          {filtraciones && (
+            <div style={{ marginTop: 10, fontSize: 13, color: filtraciones.totalFiltradas > 0 ? '#b91c1c' : '#15803d' }}>
+              {filtraciones.totalFiltradas > 0 ? (
+                <>
+                  ⚠️ <strong>{filtraciones.totalFiltradas}</strong> cuenta(s) comprometida(s):{' '}
+                  {filtraciones.detalles
+                    .filter((d) => d.filtrada)
+                    .map((d) => `${d.servicio} (${d.exposiciones.toLocaleString()} veces)`)
+                    .join(', ')}
+                </>
+              ) : (
+                <>✅ Auditoría HIBP completada ({filtraciones.totalAnalizadas} cuentas verificadas sin filtraciones).</>
+              )}
+            </div>
+          )}
         </div>
       )}
 

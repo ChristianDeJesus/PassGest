@@ -12,7 +12,7 @@ String get baseUrl {
   if (_urlConfigurada.isNotEmpty) return _urlConfigurada;
   // En Web / Windows / macOS / Linux / iOS apunta a localhost; en Android físico a la IP local de la PC
   if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-    return 'http://192.168.1.80:3001/api';
+    return 'http://192.168.1.127:3001/api';
   }
   return 'http://localhost:3001/api';
 }
@@ -21,31 +21,72 @@ class ApiService {
   static const _almacen = FlutterSecureStorage();
   static Map<String, dynamic>? _usuario;
 
-  // ─── Inicializar y gestionar URL del servidor ───
+  static String normalizarUrlApi(String raw) {
+    var url = raw.trim().replaceAll(RegExp(r'/+$'), '');
+    if (url.isEmpty) return '';
+    if (!url.startsWith('http://') && !url.startsWith('https://')) {
+      url = 'http://$url';
+    }
+    if (!url.endsWith('/api')) {
+      url = '$url/api';
+    }
+    return url;
+  }
+
+  // ─── Inicializar URL del servidor y sesión guardada ───
   static Future<void> inicializarUrl() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final guardada = prefs.getString('servidor_url');
       if (guardada != null && guardada.trim().isNotEmpty) {
-        _urlConfigurada = guardada.trim();
+        _urlConfigurada = normalizarUrlApi(guardada);
+      }
+      final usuarioJson = prefs.getString('usuario');
+      if (usuarioJson != null && usuarioJson.isNotEmpty) {
+        _usuario = jsonDecode(usuarioJson) as Map<String, dynamic>;
       }
     } catch (_) {}
   }
 
   static Future<void> cambiarUrlServidor(String nuevaUrl) async {
     final prefs = await SharedPreferences.getInstance();
-    final urlLimpia = nuevaUrl.trim().replaceAll(RegExp(r'/+$'), '');
-    await prefs.setString('servidor_url', urlLimpia);
+    final urlLimpia = normalizarUrlApi(nuevaUrl);
+    if (urlLimpia.isEmpty) {
+      await prefs.remove('servidor_url');
+    } else {
+      await prefs.setString('servidor_url', urlLimpia);
+    }
     _urlConfigurada = urlLimpia;
   }
 
   static String get urlServidorActual => baseUrl;
 
+  static Future<Map<String, dynamic>> probarConexion([String? urlPersonalizada]) async {
+    final urlApi = (urlPersonalizada != null && urlPersonalizada.trim().isNotEmpty)
+        ? normalizarUrlApi(urlPersonalizada)
+        : baseUrl;
+    try {
+      final res = await http
+          .get(Uri.parse('$urlApi/health'))
+          .timeout(const Duration(seconds: 6));
+      if (res.statusCode == 200) {
+        return {'ok': true, 'mensaje': 'Conexión exitosa con $urlApi'};
+      }
+      return {'ok': false, 'error': 'El servidor respondió con código ${res.statusCode}'};
+    } catch (e) {
+      return {'ok': false, 'error': 'Sin respuesta en $urlApi ($e)'};
+    }
+  }
+
   // ─── Almacenar sesión con token e identificación del usuario ───
   static Future<void> guardarSesion(Map<String, dynamic> datos) async {
     if (datos['token'] != null) {
-      await _almacen.write(key: 'auth_token', value: datos['token']);
       final prefs = await SharedPreferences.getInstance();
+      try {
+        await _almacen.write(key: 'auth_token', value: datos['token']);
+      } catch (_) {
+        await prefs.setString('auth_token_fallback', datos['token']);
+      }
       await prefs.setString('usuario', jsonEncode(datos['usuario']));
       _usuario = datos['usuario'];
     }
@@ -53,11 +94,24 @@ class ApiService {
 
   // ─── Leer token almacenado ───
   static Future<String?> obtenerToken() async {
-    return await _almacen.read(key: 'auth_token');
+    try {
+      final token = await _almacen.read(key: 'auth_token');
+      if (token != null && token.isNotEmpty) return token;
+    } catch (_) {}
+    final prefs = await SharedPreferences.getInstance();
+    return prefs.getString('auth_token_fallback');
   }
 
   // ─── Obtener datos del usuario activo ───
   static Map<String, dynamic>? get usuarioActual => _usuario;
+
+  static Map<String, dynamic> _decodificarJsonSeguro(String body) {
+    try {
+      final decoded = jsonDecode(body);
+      if (decoded is Map<String, dynamic>) return decoded;
+    } catch (_) {}
+    return {};
+  }
 
   // ─── Iniciar sesión (con soporte para 2FA) ───
   static Future<Map<String, dynamic>> login(
@@ -80,7 +134,13 @@ class ApiService {
         body: jsonEncode(body),
       ).timeout(const Duration(seconds: 15));
 
-      final datos = jsonDecode(res.body);
+      final datos = _decodificarJsonSeguro(res.body);
+      if (datos.isEmpty) {
+        return {
+          'ok': false,
+          'error': 'Respuesta inesperada del servidor (${res.statusCode}) en $baseUrl'
+        };
+      }
 
       // Si el servidor requiere 2FA
       if (datos['requiere2FA'] == true) {
@@ -93,7 +153,7 @@ class ApiService {
       }
       return {'ok': false, 'error': datos['error'] ?? 'Credenciales incorrectas'};
     } catch (e) {
-      return {'ok': false, 'error': 'Sin conexión con el servidor: $e'};
+      return {'ok': false, 'error': 'Sin conexión con $baseUrl: $e'};
     }
   }
 
@@ -259,10 +319,30 @@ class ApiService {
     return null;
   }
 
+  // ─── Auditar filtraciones públicas (HIBP k-Anonymity) ───
+  static Future<Map<String, dynamic>> auditarFiltraciones() async {
+    final token = await obtenerToken();
+    if (token == null) return {'ok': false, 'error': 'Sesión requerida'};
+
+    try {
+      final res = await http.get(
+        Uri.parse('$baseUrl/passwords/filtraciones'),
+        headers: {'Authorization': 'Bearer $token'},
+      ).timeout(const Duration(seconds: 20));
+
+      return jsonDecode(res.body);
+    } catch (e) {
+      return {'ok': false, 'error': 'No se pudo consultar HIBP: $e'};
+    }
+  }
+
   // ─── Cerrar sesión ───
   static Future<void> cerrarSesion() async {
-    await _almacen.delete(key: 'auth_token');
+    try {
+      await _almacen.delete(key: 'auth_token');
+    } catch (_) {}
     final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('auth_token_fallback');
     await prefs.remove('usuario');
     _usuario = null;
   }

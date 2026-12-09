@@ -69,6 +69,7 @@ class _PantallaLoginState extends State<PantallaLogin> {
       codigo2fa: _requiere2FA ? _codigo2faCtrl.text.trim() : null,
     );
 
+    if (!mounted) return;
     setState(() => _cargando = false);
 
     if (resultado['requiere2FA'] == true) {
@@ -80,9 +81,7 @@ class _PantallaLoginState extends State<PantallaLogin> {
     }
 
     if (resultado['ok'] == true) {
-      if (mounted) {
-        Navigator.pushReplacementNamed(context, '/inicio');
-      }
+      Navigator.pushReplacementNamed(context, '/inicio');
     } else {
       setState(() => _error = resultado['error']);
     }
@@ -90,74 +89,114 @@ class _PantallaLoginState extends State<PantallaLogin> {
 
   void _mostrarConfiguracionServidor() {
     final controller = TextEditingController(text: ApiService.urlServidorActual);
+    String? estadoPrueba;
+    bool probando = false;
+
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Row(
-          children: [
-            Icon(Icons.dns, color: Colors.blue),
-            SizedBox(width: 8),
-            Text('Servidor PassGest', style: TextStyle(fontSize: 18)),
-          ],
-        ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Selecciona o ingresa la URL de la API del servidor:',
-              style: TextStyle(fontSize: 13, color: Colors.grey),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: controller,
-              decoration: const InputDecoration(
-                labelText: 'URL de la API',
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.link),
-              ),
-            ),
-            const SizedBox(height: 12),
-            const Text('Accesos rápidos:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 6,
-              runSpacing: 4,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Row(
+            children: [
+              Icon(Icons.dns, color: Colors.blue),
+              SizedBox(width: 8),
+              Text('Servidor PassGest', style: TextStyle(fontSize: 18)),
+            ],
+          ),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                ActionChip(
-                  label: const Text('Wi-Fi Casa (192.168.1.80)', style: TextStyle(fontSize: 11)),
-                  onPressed: () => controller.text = 'http://192.168.1.80:3001/api',
+                const Text(
+                  'Selecciona o ingresa la URL de la API del servidor:',
+                  style: TextStyle(fontSize: 13, color: Colors.grey),
                 ),
-                ActionChip(
-                  label: const Text('Emulador (10.0.2.2)', style: TextStyle(fontSize: 11)),
-                  onPressed: () => controller.text = 'http://10.0.2.2:3001/api',
+                const SizedBox(height: 12),
+                TextField(
+                  controller: controller,
+                  decoration: const InputDecoration(
+                    labelText: 'URL de la API',
+                    border: OutlineInputBorder(),
+                    prefixIcon: Icon(Icons.link),
+                  ),
                 ),
-                ActionChip(
-                  label: const Text('Localhost (PC)', style: TextStyle(fontSize: 11)),
-                  onPressed: () => controller.text = 'http://localhost:3001/api',
+                const SizedBox(height: 12),
+                const Text('Accesos rápidos:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: [
+                    ActionChip(
+                      label: const Text('Wi-Fi PC (192.168.1.127)', style: TextStyle(fontSize: 11)),
+                      onPressed: () => controller.text = 'http://192.168.1.127:3001/api',
+                    ),
+                    ActionChip(
+                      label: const Text('Emulador (10.0.2.2)', style: TextStyle(fontSize: 11)),
+                      onPressed: () => controller.text = 'http://10.0.2.2:3001/api',
+                    ),
+                    ActionChip(
+                      label: const Text('Localhost / USB ADB', style: TextStyle(fontSize: 11)),
+                      onPressed: () => controller.text = 'http://localhost:3001/api',
+                    ),
+                  ],
                 ),
+                const SizedBox(height: 12),
+                OutlinedButton.icon(
+                  onPressed: probando
+                      ? null
+                      : () async {
+                          setDialogState(() {
+                            probando = true;
+                            estadoPrueba = 'Probando conexión...';
+                          });
+                          final res = await ApiService.probarConexion(controller.text);
+                          if (ctx.mounted) {
+                            setDialogState(() {
+                              probando = false;
+                              estadoPrueba = res['ok'] == true
+                                  ? '✅ ${res['mensaje']}'
+                                  : '❌ ${res['error']}';
+                            });
+                          }
+                        },
+                  icon: const Icon(Icons.network_check, size: 18),
+                  label: const Text('Probar conexión'),
+                ),
+                if (estadoPrueba != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    estadoPrueba!,
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: estadoPrueba!.startsWith('✅') ? Colors.green[700] : Colors.red[700],
+                    ),
+                  ),
+                ],
               ],
             ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Cancelar'),
+            ),
+            ElevatedButton(
+              onPressed: () async {
+                await ApiService.cambiarUrlServidor(controller.text.trim());
+                if (ctx.mounted) Navigator.pop(ctx);
+                if (mounted) {
+                  setState(() {});
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Servidor configurado: ${ApiService.urlServidorActual}')),
+                  );
+                }
+              },
+              child: const Text('Guardar'),
+            ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('Cancelar'),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              await ApiService.cambiarUrlServidor(controller.text.trim());
-              if (ctx.mounted) Navigator.pop(ctx);
-              if (mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('Servidor configurado: ${ApiService.urlServidorActual}')),
-                );
-              }
-            },
-            child: const Text('Guardar'),
-          ),
-        ],
       ),
     );
   }
@@ -200,7 +239,16 @@ class _PantallaLoginState extends State<PantallaLogin> {
                 textAlign: TextAlign.center,
                 style: TextStyle(fontSize: 14, color: Colors.grey[600]),
               ),
-              const SizedBox(height: 28),
+              const SizedBox(height: 8),
+              ActionChip(
+                avatar: const Icon(Icons.dns_outlined, size: 16, color: Colors.blue),
+                label: Text(
+                  ApiService.urlServidorActual,
+                  style: const TextStyle(fontSize: 11),
+                ),
+                onPressed: _mostrarConfiguracionServidor,
+              ),
+              const SizedBox(height: 20),
 
               if (!_requiere2FA) ...[
                 TextField(

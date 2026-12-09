@@ -3,6 +3,7 @@ const Usuario = require('../models/Usuario');
 const { cifrar, descifrar } = require('../services/encryptionService');
 const { generarContrasena } = require('../services/generadorServicio');
 const { notificarCambio } = require('../services/syncService');
+const { verificarContrasenaFiltrada, auditarListaFiltraciones } = require('../services/breachService');
 
 /**
  * Crear nueva contraseña asociada al usuario autenticado
@@ -361,6 +362,49 @@ const importarRespaldo = async (req, res) => {
   }
 };
 
+/**
+ * Auditar todas las contraseñas del usuario contra Have I Been Pwned (k-Anonymity)
+ */
+const auditarFiltraciones = async (req, res) => {
+  try {
+    const items = await Contrasena.find({ usuarioId: req.usuarioId }).sort({ servicio: 1 });
+    const descifradas = items.map(c => ({
+      _id: c._id,
+      servicio: c.servicio,
+      usuario: c.usuario,
+      contrasena: descifrar(c.contrasena)
+    }));
+
+    const resultado = await auditarListaFiltraciones(descifradas);
+    res.json({ ok: true, ...resultado });
+  } catch (err) {
+    console.error('Error en auditoría HIBP:', err.message);
+    res.status(502).json({
+      ok: false,
+      error: 'No se pudo consultar Have I Been Pwned en este momento'
+    });
+  }
+};
+
+/**
+ * Verificar una contraseña puntual contra HIBP sin almacenarla ni enviarla en claro
+ */
+const verificarFiltracion = async (req, res) => {
+  try {
+    const { contrasena } = req.body;
+    if (!contrasena) {
+      return res.status(400).json({ ok: false, error: 'La contraseña es requerida' });
+    }
+    const resultado = await verificarContrasenaFiltrada(contrasena);
+    res.json({ ok: true, ...resultado });
+  } catch (err) {
+    res.status(502).json({
+      ok: false,
+      error: 'No se pudo verificar contra Have I Been Pwned'
+    });
+  }
+};
+
 module.exports = {
   crear,
   obtenerTodas,
@@ -370,5 +414,7 @@ module.exports = {
   generar,
   auditarSalud,
   exportarRespaldo,
-  importarRespaldo
+  importarRespaldo,
+  auditarFiltraciones,
+  verificarFiltracion
 };
