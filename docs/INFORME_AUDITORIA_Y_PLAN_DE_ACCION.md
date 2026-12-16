@@ -1,8 +1,8 @@
 # 📋 INFORME DE AUDITORÍA, RESOLUCIÓN TÉCNICA Y HOJA DE RUTA DE ESCALABILIDAD
 **Proyecto:** PassGest (Gestor de Contraseñas Multiplataforma)  
-**Fecha de Actualización:** 9 de Diciembre de 2026  
+**Fecha de Actualización:** 16 de Diciembre de 2026  
 **Auditor & Desarrollador:** Agente Antigravity / Google DeepMind Team  
-**Versión del Documento:** 4.1.0  
+**Versión del Documento:** 4.2.0  
 **Estado General:** ✅ ECOSISTEMA COMPLETO — Backend + Web + Móvil/PC/Android + Extensión + HIBP + CI/CD
 
 ---
@@ -178,7 +178,7 @@ PassGest es un **gestor de contraseñas multiplataforma** (Web + Android) que co
 - [`passgest_mobile/lib/screens/login_screen.dart`](../passgest_mobile/lib/screens/login_screen.dart) — Login con:
   - 🖐️ **Desbloqueo biométrico automático** al entrar si hay sesión previa + biometría habilitada.
   - 🔐 **Campo de código 2FA** dinámico (aparece solo cuando el backend lo exige).
-  - ⚙️ **Selector de servidor** (icono en AppBar y badge en Login): permite cambiar entre Wi-Fi local (`192.168.1.127`), emulador (`10.0.2.2`), USB ADB (`localhost`) o URL de túnel/nube personalizada, con botón de **Probar conexión** (`/health`).
+  - ⚙️ **Selector de servidor + Auto-descubrimiento Wi-Fi** (icono en AppBar y badge en Login): permite cambiar entre Wi-Fi local (`192.168.1.230`), emulador (`10.0.2.2`), USB ADB (`localhost`) o URL de túnel/nube; incluye botón **Buscar en Wi-Fi** y recuperación automática ante cambios de IP DHCP al iniciar sesión.
 - [`passgest_mobile/android/app/src/main/AndroidManifest.xml`](../passgest_mobile/android/app/src/main/AndroidManifest.xml) — Habilitado `android:usesCleartextTraffic="true"` (obligatorio en Android 9+ para peticiones HTTP en red local) junto a permisos biométricos.
 - [`passgest_mobile/lib/screens/home_screen.dart`](../passgest_mobile/lib/screens/home_screen.dart) — Bóveda principal con:
   - 🔄 **Stream SSE** en tiempo real (actualiza la lista al detectar cambios en otros dispositivos).
@@ -226,13 +226,13 @@ PassGest está diseñado para correr en tu PC como servidor central. Los escenar
 
 | Escenario | URL del servidor | Configuración requerida |
 |-----------|-----------------|------------------------|
-| **Mismo Wi-Fi de casa** | `http://192.168.1.127:3001/api` | Ninguna. El servidor escucha en `0.0.0.0`. |
+| **Mismo Wi-Fi de casa** | `http://192.168.1.230:3001/api` | Ninguna. Si el router cambia la IP, la app la re-descubre automáticamente o con **Buscar en Wi-Fi**. |
 | **Celular Android por USB (ADB)** | `http://localhost:3001/api` | Ejecutar `adb reverse tcp:3001 tcp:3001` en la PC (funciona aunque cambie la IP). |
 | **Emulador Android en la PC** | `http://10.0.2.2:3001/api` | Nada. El emulador usa esta IP para acceder al host. |
 | **Celular con datos móviles (4G/5G)** | URL pública del túnel | Ejecutar `npx localtunnel --port 3001` en la PC. Pegar la URL en la app móvil. |
 | **Producción en la nube** | URL del servidor cloud | Variables de entorno cloud + HTTPS. |
 
-> **IP local actual de la PC:** `192.168.1.127` (confirmada con `ipconfig`).  
+> **IP local actual de la PC:** `192.168.1.230` (al arrancar `server.js`, imprime automáticamente todas las IPs Wi-Fi activas).  
 > El backend escucha en `0.0.0.0:3001` y `AndroidManifest.xml` cuenta con `android:usesCleartextTraffic="true"` para permitir tráfico HTTP en red local desde Android.
 
 **Selector dinámico de servidor en la app móvil:**  

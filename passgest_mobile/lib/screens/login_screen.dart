@@ -129,8 +129,8 @@ class _PantallaLoginState extends State<PantallaLogin> {
                   runSpacing: 4,
                   children: [
                     ActionChip(
-                      label: const Text('Wi-Fi PC (192.168.1.127)', style: TextStyle(fontSize: 11)),
-                      onPressed: () => controller.text = 'http://192.168.1.127:3001/api',
+                      label: const Text('Wi-Fi PC (192.168.1.230)', style: TextStyle(fontSize: 11)),
+                      onPressed: () => controller.text = 'http://192.168.1.230:3001/api',
                     ),
                     ActionChip(
                       label: const Text('Emulador (10.0.2.2)', style: TextStyle(fontSize: 11)),
@@ -143,26 +143,56 @@ class _PantallaLoginState extends State<PantallaLogin> {
                   ],
                 ),
                 const SizedBox(height: 12),
-                OutlinedButton.icon(
-                  onPressed: probando
-                      ? null
-                      : () async {
-                          setDialogState(() {
-                            probando = true;
-                            estadoPrueba = 'Probando conexión...';
-                          });
-                          final res = await ApiService.probarConexion(controller.text);
-                          if (ctx.mounted) {
-                            setDialogState(() {
-                              probando = false;
-                              estadoPrueba = res['ok'] == true
-                                  ? '✅ ${res['mensaje']}'
-                                  : '❌ ${res['error']}';
-                            });
-                          }
-                        },
-                  icon: const Icon(Icons.network_check, size: 18),
-                  label: const Text('Probar conexión'),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    OutlinedButton.icon(
+                      onPressed: probando
+                          ? null
+                          : () async {
+                              setDialogState(() {
+                                probando = true;
+                                estadoPrueba = 'Probando conexión...';
+                              });
+                              final res = await ApiService.probarConexion(controller.text);
+                              if (ctx.mounted) {
+                                setDialogState(() {
+                                  probando = false;
+                                  estadoPrueba = res['ok'] == true
+                                      ? '✅ ${res['mensaje']}'
+                                      : '❌ ${res['error']}';
+                                });
+                              }
+                            },
+                      icon: const Icon(Icons.network_check, size: 18),
+                      label: const Text('Probar'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: probando
+                          ? null
+                          : () async {
+                              setDialogState(() {
+                                probando = true;
+                                estadoPrueba = 'Buscando servidor PassGest en tu Wi-Fi...';
+                              });
+                              final encontrado = await ApiService.descubrirServidorEnRedLocal();
+                              if (ctx.mounted) {
+                                setDialogState(() {
+                                  probando = false;
+                                  if (encontrado != null) {
+                                    controller.text = encontrado;
+                                    estadoPrueba = '✅ Servidor encontrado: $encontrado';
+                                  } else {
+                                    estadoPrueba = '❌ No se encontró el servidor en la red Wi-Fi';
+                                  }
+                                });
+                              }
+                            },
+                      icon: const Icon(Icons.wifi_find, size: 18),
+                      label: const Text('Buscar en Wi-Fi'),
+                    ),
+                  ],
                 ),
                 if (estadoPrueba != null) ...[
                   const SizedBox(height: 8),

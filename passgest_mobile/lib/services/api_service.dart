@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'local_storage.dart';
+import 'lan_discovery_stub.dart' if (dart.library.io) 'lan_discovery_io.dart';
 
 // 🔧 URL configurable con soporte para red local, emulador, web y túnel remoto
 String _urlConfigurada = '';
@@ -12,7 +13,7 @@ String get baseUrl {
   if (_urlConfigurada.isNotEmpty) return _urlConfigurada;
   // En Web / Windows / macOS / Linux / iOS apunta a localhost; en Android físico a la IP local de la PC
   if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-    return 'http://192.168.1.127:3001/api';
+    return 'http://192.168.1.230:3001/api';
   }
   return 'http://localhost:3001/api';
 }
@@ -78,6 +79,56 @@ class ApiService {
     }
   }
 
+  /// Verifica si una URL base (/api) responde como servidor oficial PassGest.
+  static Future<bool> _esServidorPassGest(http.Client client, String urlApi) async {
+    try {
+      final res = await client
+          .get(Uri.parse('$urlApi/health'))
+          .timeout(const Duration(milliseconds: 850));
+      if (res.statusCode != 200) return false;
+      final json = _decodificarJsonSeguro(res.body);
+      return json['ok'] == true &&
+          (json['app'] == 'PassGest' || json['status'] == 'Servidor PassGest Activo');
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Escanea automáticamente la red local Wi-Fi (y localhost/emulador) para encontrar el servidor aunque cambie su IP DHCP.
+  static Future<String?> descubrirServidorEnRedLocal() async {
+    if (kIsWeb) return null;
+
+    final client = http.Client();
+    try {
+      // 1. Probar candidatos rápidos primero
+      final candidatosRapidos = <String>[
+        'http://192.168.1.230:3001/api',
+        'http://10.0.2.2:3001/api',
+        'http://localhost:3001/api',
+      ];
+      for (final url in candidatosRapidos) {
+        if (await _esServidorPassGest(client, url)) return url;
+      }
+
+      // 2. Escanear la subred /24 activa del teléfono (ej. 192.168.1.1..254)
+      final subredes = await obtenerSubredesLocales();
+      for (final prefijo in subredes) {
+        final urls = List<String>.generate(254, (i) => 'http://$prefijo.${i + 1}:3001/api');
+        for (var i = 0; i < urls.length; i += 42) {
+          final lote = urls.sublist(i, (i + 42 > urls.length) ? urls.length : i + 42);
+          final resultados = await Future.wait(
+            lote.map((u) async => (await _esServidorPassGest(client, u)) ? u : null),
+          );
+          final encontrado = resultados.whereType<String>().firstOrNull;
+          if (encontrado != null) return encontrado;
+        }
+      }
+    } finally {
+      client.close();
+    }
+    return null;
+  }
+
   // ─── Almacenar sesión con token e identificación del usuario ───
   static Future<void> guardarSesion(Map<String, dynamic> datos) async {
     if (datos['token'] != null) {
@@ -113,11 +164,20 @@ class ApiService {
     return {};
   }
 
-  // ─── Iniciar sesión (con soporte para 2FA) ───
+  static bool _esRedLocal(String url) {
+    return url.contains('192.168.') ||
+        url.contains('10.0.') ||
+        url.contains('172.') ||
+        url.contains('localhost') ||
+        url.contains('127.0.0.1');
+  }
+
+  // ─── Iniciar sesión (con soporte para 2FA y auto-descubrimiento si cambió la IP Wi-Fi) ───
   static Future<Map<String, dynamic>> login(
     String correo, 
     String contrasena, {
     String? codigo2fa,
+    bool reintentoAuto = true,
   }) async {
     try {
       final body = <String, dynamic>{
@@ -132,7 +192,7 @@ class ApiService {
         Uri.parse('$baseUrl/auth/login'),
         headers: {'Content-Type': 'application/json'},
         body: jsonEncode(body),
-      ).timeout(const Duration(seconds: 15));
+      ).timeout(const Duration(seconds: 8));
 
       final datos = _decodificarJsonSeguro(res.body);
       if (datos.isEmpty) {
@@ -153,6 +213,13 @@ class ApiService {
       }
       return {'ok': false, 'error': datos['error'] ?? 'Credenciales incorrectas'};
     } catch (e) {
+      if (reintentoAuto && _esRedLocal(baseUrl)) {
+        final nuevaUrl = await descubrirServidorEnRedLocal();
+        if (nuevaUrl != null && nuevaUrl != baseUrl) {
+          await cambiarUrlServidor(nuevaUrl);
+          return login(correo, contrasena, codigo2fa: codigo2fa, reintentoAuto: false);
+        }
+      }
       return {'ok': false, 'error': 'Sin conexión con $baseUrl: $e'};
     }
   }

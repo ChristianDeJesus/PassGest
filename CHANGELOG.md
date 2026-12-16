@@ -5,6 +5,15 @@ El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1
 
 ---
 
+## [1.5.2] - 2026-12-16 — Auto-Descubrimiento de Servidor en Red Local Wi-Fi
+
+### 🚀 Agregado
+- **Auto-descubrimiento LAN en App Móvil (`api_service.dart`, `lan_discovery_io.dart`, `lan_discovery_stub.dart`):** Si la IP Wi-Fi de la PC cambia por DHCP (ej. `.127` → `.230`), al fallar el login local la app escanea automáticamente la subred `/24` buscando `/api/health`, actualiza la URL y reintenta iniciar sesión sin intervención manual.
+- **Botón "Buscar en Wi-Fi" en Login (`login_screen.dart`):** Permite localizar el servidor en la red local con un toque e incluye acceso rápido actualizado a `192.168.1.230`.
+- **Impresión automática de IPs Wi-Fi en Backend (`server.js`):** Al iniciar el servidor muestra las URLs exactas de red local para dispositivos móviles.
+
+---
+
 ## [1.5.1] - 2026-12-09 — Reparación de Inicio de Sesión Móvil (Android)
 
 ### 🔧 Corregido

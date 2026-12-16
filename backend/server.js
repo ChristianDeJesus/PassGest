@@ -1,5 +1,6 @@
 // server.js
 require('dotenv').config();
+const os = require('os');
 const express = require('express');
 const cors = require('cors');
 const conectarDB = require('./config/db');
@@ -19,7 +20,7 @@ app.use(express.json());
 
 // Ruta de estado del servidor
 app.get('/api/health', (req, res) => {
-  res.json({ ok: true, status: 'Servidor PassGest Activo', timestamp: new Date() });
+  res.json({ ok: true, app: 'PassGest', status: 'Servidor PassGest Activo', timestamp: new Date() });
 });
 
 // Rutas de la API
@@ -76,6 +77,14 @@ async function arrancarServidor() {
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`🚀 Servidor PassGest escuchando en http://0.0.0.0:${PORT}`);
     console.log(`🔗 Local: http://localhost:${PORT}`);
+    const interfaces = os.networkInterfaces();
+    for (const lista of Object.values(interfaces)) {
+      for (const iface of lista || []) {
+        if (iface.family === 'IPv4' && !iface.internal) {
+          console.log(`📱 Móvil (Wi-Fi): http://${iface.address}:${PORT}/api`);
+        }
+      }
+    }
   });
 }
 
