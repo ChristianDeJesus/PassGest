@@ -6,8 +6,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'local_storage.dart';
 import 'lan_discovery_stub.dart' if (dart.library.io) 'lan_discovery_io.dart';
 
-// 🔧 URL configurable con soporte para red local, emulador, web y túnel remoto
+// 🔧 URL configurable independiente para Móvil vs Escritorio/Web
 String _urlConfigurada = '';
+
+String get _clavePrefsUrl => (!kIsWeb && defaultTargetPlatform == TargetPlatform.android)
+    ? 'servidor_url_android'
+    : 'servidor_url_desktop';
 
 String get baseUrl {
   if (_urlConfigurada.isNotEmpty) return _urlConfigurada;
@@ -38,9 +42,17 @@ class ApiService {
   static Future<void> inicializarUrl() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final guardada = prefs.getString('servidor_url');
+      final guardada = prefs.getString(_clavePrefsUrl) ?? prefs.getString('servidor_url');
       if (guardada != null && guardada.trim().isNotEmpty) {
-        _urlConfigurada = normalizarUrlApi(guardada);
+        final normalizada = normalizarUrlApi(guardada);
+        // En Android, si quedó localhost guardado por error sin ADB, no bloquear la app en el arranque
+        if (!kIsWeb &&
+            defaultTargetPlatform == TargetPlatform.android &&
+            normalizada.contains('localhost')) {
+          _urlConfigurada = '';
+        } else {
+          _urlConfigurada = normalizada;
+        }
       }
       final usuarioJson = prefs.getString('usuario');
       if (usuarioJson != null && usuarioJson.isNotEmpty) {
@@ -53,9 +65,10 @@ class ApiService {
     final prefs = await SharedPreferences.getInstance();
     final urlLimpia = normalizarUrlApi(nuevaUrl);
     if (urlLimpia.isEmpty) {
+      await prefs.remove(_clavePrefsUrl);
       await prefs.remove('servidor_url');
     } else {
-      await prefs.setString('servidor_url', urlLimpia);
+      await prefs.setString(_clavePrefsUrl, urlLimpia);
     }
     _urlConfigurada = urlLimpia;
   }
@@ -75,7 +88,13 @@ class ApiService {
       }
       return {'ok': false, 'error': 'El servidor respondió con código ${res.statusCode}'};
     } catch (e) {
-      return {'ok': false, 'error': 'Sin respuesta en $urlApi ($e)'};
+      final esAndroidLocalhost = !kIsWeb &&
+          defaultTargetPlatform == TargetPlatform.android &&
+          urlApi.contains('localhost');
+      final sugerencia = esAndroidLocalhost
+          ? '\n💡 En celular sin cable USB (ADB) usa "Buscar en Wi-Fi" o la IP Wi-Fi de tu PC.'
+          : '';
+      return {'ok': false, 'error': 'Sin respuesta en $urlApi ($e)$sugerencia'};
     }
   }
 

@@ -5,6 +5,18 @@ El formato está basado en [Keep a Changelog](https://keepachangelog.com/es-ES/1
 
 ---
 
+## [1.5.3] - 2026-12-16 — Diseño 100% Responsivo, Ventana Redimensionable y Conexión Dual
+
+### 🚀 Agregado
+- **Interfaz Responsiva y Redimensionable (`home_screen.dart`, `login_screen.dart`, `registro_screen.dart`, `formulario_agregar.dart`, `admin_panel_screen.dart`):**
+  - AppBar adaptable: en pantallas angostas (`< 560px`) agrupa acciones secundarias en un menú `⋮` para evitar encimamientos de íconos.
+  - Bóveda con grilla dinámica de **1, 2 o 3 columnas** según el ancho de la ventana (`< 700px`, `700-1039px`, `>= 1040px`) y formularios centrados con ancho máximo controlado.
+  - Tamaño mínimo de ventana en Windows (`360x540` en `win32_window.cpp`) para redimensionamiento fluido.
+- **Configuración Dual PC / Móvil (`api_service.dart`):**
+  - Preferencias independientes (`servidor_url_android` vs `servidor_url_desktop`) + chip **`Auto (PC / Wi-Fi)`** y sugerencia inteligente si se prueba `localhost` sin cable ADB en Android.
+
+---
+
 ## [1.5.2] - 2026-12-16 — Auto-Descubrimiento de Servidor en Red Local Wi-Fi
 
 ### 🚀 Agregado

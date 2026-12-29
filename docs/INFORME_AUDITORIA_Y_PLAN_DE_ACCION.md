@@ -180,7 +180,8 @@ PassGest es un **gestor de contraseñas multiplataforma** (Web + Android) que co
   - 🔐 **Campo de código 2FA** dinámico (aparece solo cuando el backend lo exige).
   - ⚙️ **Selector de servidor + Auto-descubrimiento Wi-Fi** (icono en AppBar y badge en Login): permite cambiar entre Wi-Fi local (`192.168.1.230`), emulador (`10.0.2.2`), USB ADB (`localhost`) o URL de túnel/nube; incluye botón **Buscar en Wi-Fi** y recuperación automática ante cambios de IP DHCP al iniciar sesión.
 - [`passgest_mobile/android/app/src/main/AndroidManifest.xml`](../passgest_mobile/android/app/src/main/AndroidManifest.xml) — Habilitado `android:usesCleartextTraffic="true"` (obligatorio en Android 9+ para peticiones HTTP en red local) junto a permisos biométricos.
-- [`passgest_mobile/lib/screens/home_screen.dart`](../passgest_mobile/lib/screens/home_screen.dart) — Bóveda principal con:
+- [`passgest_mobile/lib/screens/home_screen.dart`](../passgest_mobile/lib/screens/home_screen.dart) — Bóveda responsiva (1, 2 o 3 columnas según el ancho de pantalla), AppBar adaptable con menú `⋮` en pantallas compactas, SSE en vivo, modal de cuenta y monitor HIBP.
+- [`passgest_mobile/windows/runner/win32_window.cpp`](../passgest_mobile/windows/runner/win32_window.cpp) — Ventana redimensionable de escritorio con tamaño mínimo de `360x540`.
   - 🔄 **Stream SSE** en tiempo real (actualiza la lista al detectar cambios en otros dispositivos).
   - 👤 **Modal de cuenta**: toggle biometría, nombre de usuario, perfil.
   - 🔍 **Búsqueda** de contraseñas.

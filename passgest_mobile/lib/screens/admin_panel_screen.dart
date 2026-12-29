@@ -42,8 +42,11 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
           ? const Center(child: CircularProgressIndicator())
           : RefreshIndicator(
               onRefresh: _cargarDatos,
-              child: ListView(
-                padding: const EdgeInsets.all(16),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 960),
+                  child: ListView(
+                    padding: const EdgeInsets.all(16),
                 children: [
                   const Card(
                     color: Colors.blue,
@@ -68,8 +71,11 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
                   ),
                   const SizedBox(height: 20),
 
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 12,
+                    runSpacing: 8,
                     children: [
                       const Text('Usuarios Registrados', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                       ElevatedButton.icon(
@@ -99,6 +105,8 @@ class _AdminPanelScreenState extends State<AdminPanelScreen> {
                     ),
                   )),
                 ],
+              ),
+              ),
               ),
             ),
     );

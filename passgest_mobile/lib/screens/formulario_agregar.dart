@@ -120,10 +120,13 @@ class _FormularioAgregarState extends State<FormularioAgregar> {
         backgroundColor: Colors.blue[800],
         foregroundColor: Colors.white,
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Form(
-          key: _formKey,
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(20),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: Form(
+              key: _formKey,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -253,7 +256,9 @@ class _FormularioAgregarState extends State<FormularioAgregar> {
             ],
           ),
         ),
+        ),
       ),
+    ),
     );
   }
 }

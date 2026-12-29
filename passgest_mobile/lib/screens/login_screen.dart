@@ -129,6 +129,12 @@ class _PantallaLoginState extends State<PantallaLogin> {
                   runSpacing: 4,
                   children: [
                     ActionChip(
+                      label: const Text('Auto (PC / Wi-Fi)', style: TextStyle(fontSize: 11)),
+                      onPressed: () {
+                        controller.clear();
+                      },
+                    ),
+                    ActionChip(
                       label: const Text('Wi-Fi PC (192.168.1.230)', style: TextStyle(fontSize: 11)),
                       onPressed: () => controller.text = 'http://192.168.1.230:3001/api',
                     ),
@@ -248,8 +254,10 @@ class _PantallaLoginState extends State<PantallaLogin> {
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 440),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
             children: [
               Icon(
                 _requiere2FA ? Icons.shield : Icons.lock_outline,
@@ -375,6 +383,7 @@ class _PantallaLoginState extends State<PantallaLogin> {
                 ),
               ],
             ],
+          ),
           ),
         ),
       ),

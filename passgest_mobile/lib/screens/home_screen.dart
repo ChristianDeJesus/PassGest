@@ -317,10 +317,131 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Widget _construirTarjetaContrasena(Map<String, dynamic> item, int index) {
+    final id = (item['_id'] ?? index).toString();
+    final servicio = item['servicio'] ?? item['nombre'] ?? 'Sin nombre';
+    final cuenta = item['usuario'] ?? item['correo'] ?? '';
+    final contrasena = item['contrasena'] ?? '';
+    final notas = item['notas'] ?? '';
+    final categoria = item['categoria'] ?? 'General';
+    final visible = _visibles[id] ?? false;
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      elevation: 2,
+      child: Padding(
+        padding: const EdgeInsets.all(12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Row(
+                    children: [
+                      const Icon(Icons.vpn_key, color: Colors.blue, size: 20),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          servicio,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Chip(
+                  label: Text(
+                    categoria,
+                    style: const TextStyle(fontSize: 11, color: Colors.indigo),
+                  ),
+                  backgroundColor: Colors.indigo[50],
+                  padding: EdgeInsets.zero,
+                  visualDensity: VisualDensity.compact,
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Usuario: $cuenta',
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: Colors.black87),
+            ),
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                const Text('Contraseña: ', style: TextStyle(color: Colors.black54)),
+                Expanded(
+                  child: Text(
+                    visible ? contrasena : '••••••••••••',
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: visible ? 'monospace' : null,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                IconButton(
+                  icon: Icon(
+                    visible ? Icons.visibility_off : Icons.visibility,
+                    size: 20,
+                  ),
+                  onPressed: () => setState(() => _visibles[id] = !visible),
+                  tooltip: visible ? 'Ocultar' : 'Mostrar',
+                ),
+                IconButton(
+                  icon: const Icon(Icons.copy, size: 20, color: Colors.green),
+                  onPressed: () => _copiarAlPortapapeles(contrasena, 'Contraseña'),
+                  tooltip: 'Copiar contraseña',
+                ),
+              ],
+            ),
+            if (notas.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(
+                'Notas: $notas',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 12, color: Colors.grey[600], fontStyle: FontStyle.italic),
+              ),
+            ],
+            const Divider(),
+            Wrap(
+              alignment: WrapAlignment.end,
+              spacing: 8,
+              children: [
+                TextButton.icon(
+                  icon: const Icon(Icons.edit, size: 16),
+                  label: const Text('Editar'),
+                  onPressed: () => _abrirFormulario(item: item),
+                ),
+                TextButton.icon(
+                  icon: const Icon(Icons.delete, size: 16, color: Colors.red),
+                  label: const Text('Eliminar', style: TextStyle(color: Colors.red)),
+                  onPressed: () => _eliminarContrasena(id, servicio),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final usuario = ApiService.usuarioActual;
     final esAdmin = usuario?['rol'] == 'admin';
+    final anchoPantalla = MediaQuery.sizeOf(context).width;
+    final esPantallaCompacta = anchoPantalla < 560;
 
     final listaFiltrada = _contrasenas.where((item) {
       final query = _filtro.toLowerCase();
@@ -332,9 +453,17 @@ class _HomeScreenState extends State<HomeScreen> {
 
     return Scaffold(
       appBar: AppBar(
+        automaticallyImplyLeading: false,
+        titleSpacing: 12,
         title: Row(
           children: [
-            const Text('🔐 PassGest'),
+            const Flexible(
+              child: Text(
+                '🔐 PassGest',
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 18),
+              ),
+            ),
             const SizedBox(width: 8),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -343,7 +472,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Text(
-                _enVivo ? '⚡ En vivo' : 'Conectando...',
+                _enVivo ? '⚡ En vivo' : 'Local',
                 style: TextStyle(
                   fontSize: 10,
                   fontWeight: FontWeight.bold,
@@ -356,184 +485,175 @@ class _HomeScreenState extends State<HomeScreen> {
         backgroundColor: Colors.blue[800],
         foregroundColor: Colors.white,
         actions: [
-          IconButton(
-            icon: const Icon(Icons.security),
-            tooltip: 'Verificar Filtraciones (HIBP)',
-            onPressed: _auditarFiltracionesHIBP,
-          ),
-          IconButton(
-            icon: const Icon(Icons.account_circle),
-            tooltip: 'Mi Cuenta',
-            onPressed: _mostrarInfoCuenta,
-          ),
-          if (esAdmin)
+          if (!esPantallaCompacta) ...[
             IconButton(
-              icon: const Icon(Icons.admin_panel_settings),
-              tooltip: 'Panel de Administrador',
-              onPressed: () => Navigator.pushNamed(context, '/admin'),
+              icon: const Icon(Icons.security),
+              tooltip: 'Verificar Filtraciones (HIBP)',
+              onPressed: _auditarFiltracionesHIBP,
             ),
-          IconButton(
-            icon: const Icon(Icons.refresh),
-            tooltip: 'Sincronizar',
-            onPressed: _cargarContrasenas,
-          ),
-          IconButton(
-            icon: const Icon(Icons.logout),
-            tooltip: 'Cerrar Sesión',
-            onPressed: _cerrarSesion,
-          ),
+            IconButton(
+              icon: const Icon(Icons.account_circle),
+              tooltip: 'Mi Cuenta',
+              onPressed: _mostrarInfoCuenta,
+            ),
+            if (esAdmin)
+              IconButton(
+                icon: const Icon(Icons.admin_panel_settings),
+                tooltip: 'Panel de Administrador',
+                onPressed: () => Navigator.pushNamed(context, '/admin'),
+              ),
+            IconButton(
+              icon: const Icon(Icons.refresh),
+              tooltip: 'Sincronizar',
+              onPressed: _cargarContrasenas,
+            ),
+            IconButton(
+              icon: const Icon(Icons.logout),
+              tooltip: 'Cerrar Sesión',
+              onPressed: _cerrarSesion,
+            ),
+          ] else ...[
+            IconButton(
+              icon: const Icon(Icons.refresh),
+              tooltip: 'Sincronizar',
+              onPressed: _cargarContrasenas,
+            ),
+            IconButton(
+              icon: const Icon(Icons.account_circle),
+              tooltip: 'Mi Cuenta',
+              onPressed: _mostrarInfoCuenta,
+            ),
+            PopupMenuButton<String>(
+              tooltip: 'Más opciones',
+              onSelected: (opcion) {
+                switch (opcion) {
+                  case 'hibp':
+                    _auditarFiltracionesHIBP();
+                    break;
+                  case 'admin':
+                    Navigator.pushNamed(context, '/admin');
+                    break;
+                  case 'logout':
+                    _cerrarSesion();
+                    break;
+                }
+              },
+              itemBuilder: (ctx) => [
+                const PopupMenuItem(
+                  value: 'hibp',
+                  child: ListTile(
+                    leading: Icon(Icons.security, color: Colors.blue),
+                    title: Text('Verificar Filtraciones (HIBP)'),
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                  ),
+                ),
+                if (esAdmin)
+                  const PopupMenuItem(
+                    value: 'admin',
+                    child: ListTile(
+                      leading: Icon(Icons.admin_panel_settings, color: Colors.indigo),
+                      title: Text('Panel de Administrador'),
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                    ),
+                  ),
+                const PopupMenuItem(
+                  value: 'logout',
+                  child: ListTile(
+                    leading: Icon(Icons.logout, color: Colors.red),
+                    title: Text('Cerrar Sesión'),
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                  ),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
-      body: Column(
-        children: [
-          // Barra de búsqueda
-          Padding(
-            padding: const EdgeInsets.all(12),
-            child: TextField(
-              decoration: InputDecoration(
-                hintText: 'Buscar servicio, correo o categoría...',
-                prefixIcon: const Icon(Icons.search),
-                border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      body: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1120),
+          child: Column(
+            children: [
+              // Barra de búsqueda
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: TextField(
+                  decoration: InputDecoration(
+                    hintText: 'Buscar servicio, correo o categoría...',
+                    prefixIcon: const Icon(Icons.search),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  ),
+                  onChanged: (val) => setState(() => _filtro = val),
+                ),
               ),
-              onChanged: (val) => setState(() => _filtro = val),
-            ),
-          ),
 
-          // Listado de contraseñas
-          Expanded(
-            child: _cargando
-                ? const Center(child: CircularProgressIndicator())
-                : listaFiltrada.isEmpty
-                    ? Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(Icons.lock_outline, size: 70, color: Colors.grey[400]),
-                            const SizedBox(height: 14),
-                            Text(
-                              _filtro.isEmpty
-                                  ? 'No tienes contraseñas guardadas'
-                                  : 'No se encontraron resultados',
-                              style: TextStyle(fontSize: 16, color: Colors.grey[600]),
-                            ),
-                          ],
-                        ),
-                      )
-                    : RefreshIndicator(
-                        onRefresh: _cargarContrasenas,
-                        child: ListView.builder(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-                          itemCount: listaFiltrada.length,
-                          itemBuilder: (context, index) {
-                            final item = listaFiltrada[index];
-                            final id = (item['_id'] ?? index).toString();
-                            final servicio = item['servicio'] ?? item['nombre'] ?? 'Sin nombre';
-                            final cuenta = item['usuario'] ?? item['correo'] ?? '';
-                            final contrasena = item['contrasena'] ?? '';
-                            final notas = item['notas'] ?? '';
-                            final categoria = item['categoria'] ?? 'General';
-                            final visible = _visibles[id] ?? false;
-
-                            return Card(
-                              margin: const EdgeInsets.only(bottom: 10),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                              elevation: 2,
-                              child: Padding(
-                                padding: const EdgeInsets.all(12),
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                      children: [
-                                        Row(
-                                          children: [
-                                            const Icon(Icons.vpn_key, color: Colors.blue),
-                                            const SizedBox(width: 8),
-                                            Text(
-                                              servicio,
-                                              style: const TextStyle(
-                                                fontSize: 17,
-                                                fontWeight: FontWeight.bold,
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                        Chip(
-                                          label: Text(
-                                            categoria,
-                                            style: const TextStyle(fontSize: 11, color: Colors.indigo),
-                                          ),
-                                          backgroundColor: Colors.indigo[50],
-                                          padding: EdgeInsets.zero,
-                                          visualDensity: VisualDensity.compact,
-                                        ),
-                                      ],
-                                    ),
-                                    const SizedBox(height: 6),
-                                    Text('Usuario: $cuenta', style: const TextStyle(color: Colors.black87)),
-                                    const SizedBox(height: 6),
-                                    Row(
-                                      children: [
-                                        const Text('Contraseña: ', style: TextStyle(color: Colors.black54)),
-                                        Expanded(
-                                          child: Text(
-                                            visible ? contrasena : '••••••••••••',
-                                            style: TextStyle(
-                                              fontFamily: visible ? 'monospace' : null,
-                                              fontWeight: FontWeight.w600,
-                                            ),
-                                          ),
-                                        ),
-                                        IconButton(
-                                          icon: Icon(
-                                            visible ? Icons.visibility_off : Icons.visibility,
-                                            size: 20,
-                                          ),
-                                          onPressed: () => setState(() => _visibles[id] = !visible),
-                                          tooltip: visible ? 'Ocultar' : 'Mostrar',
-                                        ),
-                                        IconButton(
-                                          icon: const Icon(Icons.copy, size: 20, color: Colors.green),
-                                          onPressed: () => _copiarAlPortapapeles(contrasena, 'Contraseña'),
-                                          tooltip: 'Copiar contraseña',
-                                        ),
-                                      ],
-                                    ),
-                                    if (notas.isNotEmpty) ...[
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        'Notas: $notas',
-                                        style: TextStyle(fontSize: 12, color: Colors.grey[600], fontStyle: FontStyle.italic),
-                                      ),
-                                    ],
-                                    const Divider(),
-                                    Row(
-                                      mainAxisAlignment: MainAxisAlignment.end,
-                                      children: [
-                                        TextButton.icon(
-                                          icon: const Icon(Icons.edit, size: 16),
-                                          label: const Text('Editar'),
-                                          onPressed: () => _abrirFormulario(item: item),
-                                        ),
-                                        const SizedBox(width: 8),
-                                        TextButton.icon(
-                                          icon: const Icon(Icons.delete, size: 16, color: Colors.red),
-                                          label: const Text('Eliminar', style: TextStyle(color: Colors.red)),
-                                          onPressed: () => _eliminarContrasena(id, servicio),
-                                        ),
-                                      ],
-                                    ),
-                                  ],
+              // Listado de contraseñas responsivo (1, 2 o 3 columnas según ancho)
+              Expanded(
+                child: _cargando
+                    ? const Center(child: CircularProgressIndicator())
+                    : listaFiltrada.isEmpty
+                        ? Center(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(Icons.lock_outline, size: 70, color: Colors.grey[400]),
+                                const SizedBox(height: 14),
+                                Text(
+                                  _filtro.isEmpty
+                                      ? 'No tienes contraseñas guardadas'
+                                      : 'No se encontraron resultados',
+                                  style: TextStyle(fontSize: 16, color: Colors.grey[600]),
                                 ),
-                              ),
-                            );
-                          },
-                        ),
-                      ),
+                              ],
+                            ),
+                          )
+                        : RefreshIndicator(
+                            onRefresh: _cargarContrasenas,
+                            child: LayoutBuilder(
+                              builder: (context, constraints) {
+                                final ancho = constraints.maxWidth;
+                                if (ancho < 700) {
+                                  return ListView.builder(
+                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                                    itemCount: listaFiltrada.length,
+                                    itemBuilder: (context, index) => _construirTarjetaContrasena(
+                                      Map<String, dynamic>.from(listaFiltrada[index]),
+                                      index,
+                                    ),
+                                  );
+                                }
+                                final columnas = ancho >= 1040 ? 3 : 2;
+                                const espaciado = 12.0;
+                                final anchoTarjeta =
+                                    (ancho - 24 - (espaciado * (columnas - 1))) / columnas;
+                                return SingleChildScrollView(
+                                  physics: const AlwaysScrollableScrollPhysics(),
+                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                                  child: Wrap(
+                                    spacing: espaciado,
+                                    runSpacing: 4,
+                                    children: List.generate(listaFiltrada.length, (index) {
+                                      return SizedBox(
+                                        width: anchoTarjeta,
+                                        child: _construirTarjetaContrasena(
+                                          Map<String, dynamic>.from(listaFiltrada[index]),
+                                          index,
+                                        ),
+                                      );
+                                    }),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _abrirFormulario(),

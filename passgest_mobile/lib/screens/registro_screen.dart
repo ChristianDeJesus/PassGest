@@ -61,10 +61,13 @@ final resultado = await ApiService.registrarUsuario(
         backgroundColor: Colors.blue,
         foregroundColor: Colors.white,
       ),
-      body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
-        child: Form(
-          key: _formKey,
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(24),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: Form(
+              key: _formKey,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -172,7 +175,9 @@ final resultado = await ApiService.registrarUsuario(
             ],
           ),
         ),
+        ),
       ),
+    ),
     );
   }
 }
